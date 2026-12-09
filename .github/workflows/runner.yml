@@ -32,7 +32,7 @@ jobs:
       - name: Build FFamp codec dependencies
         run: |
           mkdir -p /tmp/ffamp-deps
-          third_party/FFamp/third_party/build_linux.sh /tmp/ffamp-deps
+          bash third_party/FFamp/third_party/build_linux.sh /tmp/ffamp-deps
       - name: Build native Linux headless runner
         env:
           FFAMP_DEPS: /tmp/ffamp-deps
