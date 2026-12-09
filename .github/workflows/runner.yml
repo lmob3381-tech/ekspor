@@ -19,7 +19,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             git ca-certificates curl unzip xz-utils bzip2 python3 \
-            build-essential clang lld cmake ninja-build pkg-config nasm yasm \
+            build-essential clang lld cmake ninja-build meson pkg-config nasm yasm autoconf automake libtool \
             libfontconfig-dev libfreetype-dev libasound2t64 libx11-6 libxext6 \
             libxi6 libxrender1 libxtst6 libvulkan1 mesa-vulkan-drivers \
             openjdk-21-jdk-headless
