@@ -7,6 +7,20 @@ case "$(uname -m)" in
     *) echo "linux/skia.sh: unsupported machine $(uname -m)" >&2; exit 1 ;;
 esac
 SKIA="${SKIA_DIR:-$ROOT/third_party/skia}"
+BRANCH=chrome/m156
+COMMIT=95ee33d7ec7791ab9c071675710a14fe6408ae4f
+if [ ! -d "$SKIA" ]; then
+    if ! { git init -q "$SKIA" && git -C "$SKIA" remote add origin https://skia.googlesource.com/skia \
+           && git -C "$SKIA" fetch -q --depth 1 origin "$COMMIT" && git -C "$SKIA" checkout -q FETCH_HEAD; }; then
+        rm -rf "$SKIA"
+        git clone --depth 1 --branch "$BRANCH" https://skia.googlesource.com/skia "$SKIA"
+    fi
+fi
+if [ "$(git -C "$SKIA" rev-parse HEAD)" != "$COMMIT" ]; then
+    echo "linux/skia.sh: third_party/skia is at $(git -C "$SKIA" rev-parse HEAD), this project is pinned to $COMMIT" >&2
+    exit 1
+fi
+python3 "$ROOT/tools/skia_sync.py" "$SKIA"
 OUT="${SKIA_OUT:-$SKIA/out/linux-$CPU}"
 GN="${GN:-$("$ROOT/tools/build_gn.sh" | tail -n 1)}"
 for p in "$ROOT"/tools/skia-patches/*.patch; do
