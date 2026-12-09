@@ -1,0 +1,141 @@
+name: cloud-export
+run-name: cloud-export ${{ inputs.job }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        description: Job id used by the app
+        required: true
+        type: string
+      asset:
+        description: Release asset that holds the project package
+        required: true
+        type: string
+      kind:
+        description: ExportKind name
+        required: true
+        type: string
+      name:
+        description: Export file name
+        required: true
+        type: string
+      frame:
+        description: Frame for still exports
+        required: false
+        default: '0'
+        type: string
+      effects:
+        description: Include added effects
+        required: false
+        default: 'true'
+        type: string
+      settings:
+        description: Export settings JSON
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: cloud-export
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    env:
+      GH_TOKEN: ${{ github.token }}
+      JOB: ${{ inputs.job }}
+      ASSET: ${{ inputs.asset }}
+      KIND: ${{ inputs.kind }}
+      NAME: ${{ inputs.name }}
+      FRAME: ${{ inputs.frame }}
+      EFFECTS: ${{ inputs.effects }}
+      SETTINGS: ${{ inputs.settings }}
+      PACKAGE: app.absentmotion
+    steps:
+      - name: Enable the emulator accelerator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Download the runner and the project
+        run: |
+          set -euo pipefail
+          mkdir -p cloud
+          gh release download runner -R "$GITHUB_REPOSITORY" -p 'absentmotion-runner.apk' -O cloud/runner.apk --clobber
+          gh release download cloud-jobs -R "$GITHUB_REPOSITORY" -p "$ASSET" -O cloud/job.absproj --clobber
+      - name: Describe the job
+        run: |
+          python3 - <<'PY'
+          import json, os
+          cloud = "/data/data/app.absentmotion/files/cloud"
+          job = {
+              "package": cloud + "/job.absproj",
+              "out": cloud + "/out",
+              "kind": os.environ["KIND"],
+              "name": os.environ["NAME"],
+              "frame": int(os.environ.get("FRAME") or 0),
+              "effects": os.environ.get("EFFECTS", "true").lower() == "true",
+              "settings": json.loads(os.environ["SETTINGS"]),
+          }
+          with open("cloud/job.json", "w", encoding="utf-8") as f:
+              json.dump(job, f)
+          PY
+      - name: Render on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: |
+            set -euo pipefail
+            adb install -r cloud/runner.apk
+            adb push cloud/job.absproj /data/local/tmp/job.absproj
+            adb push cloud/job.json /data/local/tmp/job.json
+            adb shell run-as "$PACKAGE" mkdir -p files/cloud
+            adb shell run-as "$PACKAGE" cp /data/local/tmp/job.absproj files/cloud/job.absproj
+            adb shell run-as "$PACKAGE" cp /data/local/tmp/job.json files/cloud/job.json
+            adb shell rm -f /data/local/tmp/job.absproj /data/local/tmp/job.json
+            adb logcat -c
+            adb shell am start -W -n "$PACKAGE/.CloudRunnerActivity" --es job "/data/data/$PACKAGE/files/cloud/job.json"
+            for i in $(seq 1 660); do
+              if adb shell run-as "$PACKAGE" test -f files/cloud/out/cloud-result.json; then
+                break
+              fi
+              sleep 10
+            done
+            adb logcat -d -s AMCloud AMExport AndroidRuntime > cloud/logcat.txt || true
+            mkdir -p cloud
+            adb exec-out run-as "$PACKAGE" tar -cf - -C files/cloud out > cloud/out.tar || true
+            tar -xf cloud/out.tar -C cloud || true
+      - name: Publish the result
+        if: always()
+        run: |
+          set -euo pipefail
+          mkdir -p cloud/out
+          if [ ! -f cloud/out/cloud-result.json ]; then
+            python3 - <<'PY'
+          import json
+          with open("cloud/out/cloud-result.json", "w") as f:
+              json.dump({"ok": False, "error": "The emulator produced no result. See the workflow log."}, f)
+          PY
+          fi
+          (cd cloud/out && zip -qr ../result.zip .)
+          gh release upload cloud-jobs cloud/result.zip --clobber -R "$GITHUB_REPOSITORY"
+      - name: Keep the log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloud-result-${{ inputs.job }}
+          path: |
+            cloud/out
+            cloud/logcat.txt
+          if-no-files-found: ignore

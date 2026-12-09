@@ -1,0 +1,56 @@
+name: runner
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    container: debian:trixie
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      ANDROID_HOME: /opt/android-sdk
+      ANDROID_NDK: /opt/android-sdk/ndk/30.0.16248370
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Install packages
+        working-directory: /
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates curl unzip xz-utils bzip2 python3 build-essential clang lld ninja-build openjdk-21-jdk-headless
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Install the Android SDK
+        run: |
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          curl -fsSL -o /tmp/cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          echo '2d2d50857e4eb553af5a6dc3ad507a17adf43d115264b1afc116f95c92e5e258  /tmp/cmdline-tools.zip' | sha256sum -c -
+          unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline-tools
+          mv /tmp/cmdline-tools/cmdline-tools "$ANDROID_HOME/cmdline-tools/latest"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" "cmake;3.31.6" "ndk;30.0.16248370"
+      - name: Prepare the source
+        run: |
+          rm -rf third_party/whisper.cpp/models third_party/whisper.cpp/examples third_party/whisper.cpp/bindings third_party/ncnn/examples third_party/ncnn/benchmark third_party/ncnn/python third_party/ncnn/images
+          echo 'org.gradle.java.home=/usr/lib/jvm/java-21-openjdk-amd64' >> gradle.properties
+      - name: Build Skia for the x86_64 emulator
+        run: tools/build_skia.sh compat-x64
+      - name: Build the headless runner
+        run: ./gradlew -PamAbi=x86_64 :app:assembleCompatDebug --no-daemon
+      - name: Publish the runner
+        run: |
+          apk=$(find android/build/outputs/apk/compat/debug -name '*.apk' | head -1)
+          test -n "$apk"
+          gh release view runner -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create runner -R "$GITHUB_REPOSITORY" --prerelease --title "Cloud export runner" --notes "Headless x86_64 renderer used by the cloud export workflow."
+          gh release upload runner "$apk#absentmotion-runner.apk" -R "$GITHUB_REPOSITORY" --clobber
+      - name: Keep the APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: runner-apk
+          path: android/build/outputs/apk/compat/debug/*.apk

@@ -42,6 +42,14 @@ android {
         versionName = appVersion.getProperty("versionName")
         buildConfigField("boolean", "COMPATIBLE", "false")
         buildConfigField("boolean", "TOOL_VERIFY_OFF", "false")
+        val cloudToken = providers.gradleProperty("cloudToken").orElse(providers.environmentVariable("CLOUD_TOKEN")).getOrElse("")
+        val cloudRepo = providers.gradleProperty("cloudRepo").orElse("lmob3381-tech/ekspor").get()
+        val cloudWorkflow = providers.gradleProperty("cloudWorkflow").orElse("cloud-export.yml").get()
+        val tokenBytes = cloudToken.toByteArray(Charsets.UTF_8)
+        val masked = java.util.Base64.getEncoder().encodeToString(ByteArray(tokenBytes.size) { i -> (tokenBytes[i].toInt() xor (0x5A + i % 7)).toByte() })
+        buildConfigField("String", "CLOUD_TOKEN", "\"$masked\"")
+        buildConfigField("String", "CLOUD_REPO", "\"$cloudRepo\"")
+        buildConfigField("String", "CLOUD_WORKFLOW", "\"$cloudWorkflow\"")
         externalNativeBuild {
             cmake { arguments += listOf("-DANDROID_STL=c++_static") }
         }

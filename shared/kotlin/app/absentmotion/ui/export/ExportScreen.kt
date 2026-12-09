@@ -104,6 +104,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.produceState
 import app.absentmotion.ui.home.Outdated
 import app.absentmotion.ui.home.OutdatedHint
+import app.absentmotion.export.CloudExport
 import app.absentmotion.export.GifSample
 import app.absentmotion.export.frameCount
 import app.absentmotion.export.gifTimeMs
@@ -354,6 +355,11 @@ internal fun ExportScreen(scene: Scene, frame: Int, engine: EngineThread, appSet
     var lastPhase by remember { mutableStateOf<Phase>(Phase.Idle) }
     var asTemplate by remember { mutableStateOf(false) }
     var templateInfo by remember { mutableStateOf(false) }
+    var cloud by remember { mutableStateOf(CloudExport.available && context.getSharedPreferences("settings", 0).getBoolean("cloud_export", false)) }
+    val setCloud: (Boolean) -> Unit = { value ->
+        cloud = value
+        context.getSharedPreferences("settings", 0).edit().putBoolean("cloud_export", value).apply()
+    }
     var failure by remember { mutableStateOf<Failure?>(null) }
     var phase by remember { mutableStateOf<Phase>(Phase.Idle) }
     page?.let { if (it in FormatKinds) lastPage = it }
@@ -549,6 +555,57 @@ internal fun ExportScreen(scene: Scene, frame: Int, engine: EngineThread, appSet
     val storageAccess = rememberStorageAccess()
     val notifyAsk = rememberNotifyAsk()
 
+    fun startCloud(chosen: ExportKind, s: ExportSettings, name: String) {
+        if (phase !is Phase.Idle) return
+        if (ExportRun.running) {
+            failure = Failure(R.string.cloud_failed, txt(R.string.desk_export_busy))
+            return
+        }
+        var running: Job? = null
+        val work = File(context.cacheDir, "cloud-job-${System.nanoTime()}")
+        running = app.absentmotion.platform.exportScope(scope).launch {
+            var outcome: Boolean? = null
+            try {
+                phase = Phase.Running(chosen, coroutineContext.job, ExportClock(null), R.string.export_running_cloud)
+                note = txt(R.string.cloud_packaging)
+                ExportRun.progress = 0f
+                ExportRun.begin(context, R.string.export_running_cloud) { running?.cancel() }
+                if (!ExportRun.running) { phase = Phase.Idle; return@launch }
+                ExportRun.title = R.string.export_running_cloud
+                val tmp = File(work, "project").apply { mkdirs() }
+                val packer = Exporter(context, engine, app.absentmotion.export.FolderExport(tmp))
+                packer.export(ExportKind.Package, scene, settings.getValue(ExportKind.Package), frame, "cloud-project",
+                    includeAddedEffects = includeAddedEffects, progress = { })
+                val packageFile = tmp.walkTopDown().firstOrNull { it.extension == "absproj" }
+                    ?: throw IllegalStateException("The project package could not be built")
+                note = txt(R.string.cloud_uploading)
+                val saved = CloudExport.run(context, packageFile, chosen, s, frame, name, includeAddedEffects) { done, stage ->
+                    (phase as? Phase.Running)?.progress = done
+                    ExportRun.progress = done
+                    note = txt(when (stage) {
+                        CloudExport.Stage.Uploading -> R.string.cloud_uploading
+                        CloudExport.Stage.Waiting -> R.string.cloud_waiting
+                        CloudExport.Stage.Downloading -> R.string.cloud_downloading
+                        CloudExport.Stage.Saving -> R.string.cloud_saving
+                    })
+                }
+                outcome = true
+                phase = Phase.Done(chosen, ExportResult(saved.uris, saved.mime, saved.where), saved = true)
+            } catch (e: CancellationException) {
+                phase = Phase.Idle
+                throw e
+            } catch (e: Throwable) {
+                Log.e("AMExport", "cloud export failed", e)
+                outcome = false
+                phase = Phase.Idle
+                failure = Failure(R.string.cloud_failed, txt(R.string.library_text_value, e.message ?: e.toString()), hint = true)
+            } finally {
+                ExportRun.end(outcome)
+                withContext(Dispatchers.IO) { work.deleteRecursively() }
+            }
+        }
+    }
+
     fun start(ignoreMissing: Boolean = false, aiReady: Boolean = false) {
         if (phase !is Phase.Idle || checking || !storageAccess.ready { start(ignoreMissing, aiReady) }) return
         if (ExportRun.running) {
@@ -602,6 +659,10 @@ internal fun ExportScreen(scene: Scene, frame: Int, engine: EngineThread, appSet
                 txt(R.string.ai_download_and_start), proceed = { start(ignoreMissing, true) })
             return
         }
+        if (cloud && aiLevel != null) {
+            failure = Failure(R.string.export_not_supported_title, txt(R.string.cloud_ai_unsupported))
+            return
+        }
         val fetching = aiLevel?.takeIf { !AiSmooth.installed(context, it) }
         val chosen = kind
         val estimateAtStart = estimate.takeIf { it >= 0 }
@@ -614,6 +675,10 @@ internal fun ExportScreen(scene: Scene, frame: Int, engine: EngineThread, appSet
         persist()
         val alsoTemplate = asTemplate && page != ExportKind.FrameAs
         val name = exportName.next(chosen)
+        if (cloud) {
+            startCloud(chosen, s, name)
+            return
+        }
         val planned = timeMs
         note = null
         val background = chosen in BackgroundKinds
@@ -863,6 +928,7 @@ internal fun ExportScreen(scene: Scene, frame: Int, engine: EngineThread, appSet
                     info()
                     ScrollArea(Modifier.weight(1f), Am.SheetBg, PaddingValues(15.dp), 10.dp) { FileNameField(exportName, kind, options = false) }
                     TemplateToggle(asTemplate, { asTemplate = it }) { templateInfo = true }
+                    CloudToggle(cloud, CloudExport.available, setCloud)
                     bar()
                 }
                 Box(Modifier.width(1.dp).fillMaxHeight().background(Line))
@@ -873,6 +939,7 @@ internal fun ExportScreen(scene: Scene, frame: Int, engine: EngineThread, appSet
                     kindCards()
                 }
                 TemplateToggle(asTemplate, { asTemplate = it }) { templateInfo = true }
+                CloudToggle(cloud, CloudExport.available, setCloud)
                 bar()
             }
         }
@@ -1067,6 +1134,27 @@ private fun TemplateToggle(checked: Boolean, onChange: (Boolean) -> Unit, onInfo
         }
         Switch(
             checked, onChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Am.HomeAccent, checkedTrackColor = Am.HomeAccent.copy(alpha = 0.5f), checkedBorderColor = Color.Transparent,
+                uncheckedThumbColor = Am.Thumb, uncheckedTrackColor = Am.SwitchOff, uncheckedBorderColor = Color.Transparent,
+            ),
+        )
+    }
+}
+
+@Composable
+private fun CloudToggle(checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().background(Am.Card).heightIn(min = 56.dp).alpha(if (enabled) 1f else Dimmed)
+            .clickable(enabled = enabled) { onChange(!checked) }.padding(horizontal = 15.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.cloud_export), color = Navy, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(stringResource(if (enabled) R.string.cloud_export_note else R.string.cloud_export_unavailable), color = NoteGrey, fontSize = 11.sp, lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        Switch(
+            checked, if (enabled) onChange else null, enabled = enabled,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Am.HomeAccent, checkedTrackColor = Am.HomeAccent.copy(alpha = 0.5f), checkedBorderColor = Color.Transparent,
                 uncheckedThumbColor = Am.Thumb, uncheckedTrackColor = Am.SwitchOff, uncheckedBorderColor = Color.Transparent,

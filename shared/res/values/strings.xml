@@ -915,6 +915,17 @@
     <string name="export_transparent_becomes">Transparent areas become</string>
     <string name="export_white">White</string>
     <string name="export_black">Black</string>
+    <string name="cloud_export">Cloud export</string>
+    <string name="cloud_export_note">Renders on GitHub, then downloads the result</string>
+    <string name="cloud_export_unavailable">Cloud export is not set up in this build</string>
+    <string name="cloud_packaging">Packaging the project...</string>
+    <string name="cloud_uploading">Uploading the project...</string>
+    <string name="cloud_waiting">Rendering on GitHub...</string>
+    <string name="cloud_downloading">Downloading the result...</string>
+    <string name="cloud_saving">Saving the export...</string>
+    <string name="cloud_failed">Cloud export failed</string>
+    <string name="cloud_ai_unsupported">AI Smooth cannot run on the cloud runner. Choose another interpolation, or turn cloud export off.</string>
+    <string name="export_running_cloud">Exporting in the cloud</string>
     <string name="export_running">Exporting</string>
     <string name="export_running_video">Exporting Video</string>
     <string name="export_running_gif">Exporting GIF</string>
