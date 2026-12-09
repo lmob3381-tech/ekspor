@@ -42,15 +42,21 @@ jobs:
         run: tools/build_skia.sh compat-x64
       - name: Build the headless runner
         run: ./gradlew -PamAbi=x86_64 :app:assembleCompatDebug --no-daemon
-      - name: Publish the runner
+      - name: Name the runner
         run: |
           apk=$(find android/build/outputs/apk/compat/debug -name '*.apk' | head -1)
           test -n "$apk"
-          gh release view runner -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
-            gh release create runner -R "$GITHUB_REPOSITORY" --prerelease --title "Cloud export runner" --notes "Headless x86_64 renderer used by the cloud export workflow."
-          gh release upload runner "$apk#absentmotion-runner.apk" -R "$GITHUB_REPOSITORY" --clobber
+          cp "$apk" absentmotion-runner.apk
+      - name: Publish the runner
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: runner
+          name: Cloud export runner
+          body: Headless x86_64 renderer used by the cloud export workflow.
+          prerelease: true
+          files: absentmotion-runner.apk
       - name: Keep the APK
         uses: actions/upload-artifact@v4
         with:
           name: runner-apk
-          path: android/build/outputs/apk/compat/debug/*.apk
+          path: absentmotion-runner.apk

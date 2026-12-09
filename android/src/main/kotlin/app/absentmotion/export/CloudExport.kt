@@ -174,7 +174,7 @@ object CloudExport {
         if (code !in 200..299) throw CloudException("GitHub could not start the cloud renderer ($code): ${message(text)}")
     }
 
-    private fun waitForRun(token: String, repo: String, job: String, progress: (Float) -> Unit) {
+    private suspend fun waitForRun(token: String, repo: String, job: String, progress: (Float) -> Unit) {
         val title = "cloud-export $job"
         val start = System.currentTimeMillis()
         var id: Long? = null
@@ -219,7 +219,7 @@ object CloudExport {
         }
     }
 
-    private fun waitForAsset(token: String, repo: String, releaseId: Long, name: String, timeoutMs: Long = TimeUnit.MINUTES.toMillis(10), progress: (Float) -> Unit = {}): JSONObject {
+    private suspend fun waitForAsset(token: String, repo: String, releaseId: Long, name: String, timeoutMs: Long = TimeUnit.MINUTES.toMillis(10), progress: (Float) -> Unit = {}): JSONObject {
         val start = System.currentTimeMillis()
         while (true) {
             coroutineContext.ensureActive()

@@ -1,5 +1,6 @@
 import java.io.DataOutputStream
 import java.security.MessageDigest
+import java.util.Base64
 import java.util.Properties
 import java.util.zip.Deflater
 import java.util.zip.GZIPOutputStream
@@ -46,7 +47,7 @@ android {
         val cloudRepo = providers.gradleProperty("cloudRepo").orElse("lmob3381-tech/ekspor").get()
         val cloudWorkflow = providers.gradleProperty("cloudWorkflow").orElse("cloud-export.yml").get()
         val tokenBytes = cloudToken.toByteArray(Charsets.UTF_8)
-        val masked = java.util.Base64.getEncoder().encodeToString(ByteArray(tokenBytes.size) { i -> (tokenBytes[i].toInt() xor (0x5A + i % 7)).toByte() })
+        val masked = Base64.getEncoder().encodeToString(ByteArray(tokenBytes.size) { i -> (tokenBytes[i].toInt() xor (0x5A + i % 7)).toByte() })
         buildConfigField("String", "CLOUD_TOKEN", "\"$masked\"")
         buildConfigField("String", "CLOUD_REPO", "\"$cloudRepo\"")
         buildConfigField("String", "CLOUD_WORKFLOW", "\"$cloudWorkflow\"")

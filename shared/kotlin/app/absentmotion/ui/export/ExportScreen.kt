@@ -105,6 +105,7 @@ import androidx.compose.runtime.produceState
 import app.absentmotion.ui.home.Outdated
 import app.absentmotion.ui.home.OutdatedHint
 import app.absentmotion.export.CloudExport
+import java.io.File
 import app.absentmotion.export.GifSample
 import app.absentmotion.export.frameCount
 import app.absentmotion.export.gifTimeMs
