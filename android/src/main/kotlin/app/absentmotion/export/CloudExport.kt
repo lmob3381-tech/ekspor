@@ -68,10 +68,10 @@ object CloudExport {
         val releaseId = release.getLong("id")
         var uploadedId: Long? = null
         var downloadedId: Long? = null
-        onProgress(0.01f, Stage.Uploading)
+        onProgress(0.05f, Stage.Uploading)
         try {
             uploadedId = uploadAsset(token, repo, releaseId, jobAsset, packageFile) { done ->
-                onProgress(0.02f + done * 0.13f, Stage.Uploading)
+                onProgress(0.05f + done * 0.13f, Stage.Uploading)
             }
             val inputs = JSONObject()
                 .put("job", job)
@@ -82,14 +82,14 @@ object CloudExport {
                 .put("effects", includeAddedEffects.toString())
                 .put("settings", settingsToJson(settings).toString())
             dispatch(token, repo, inputs)
-            onProgress(0.17f, Stage.Waiting)
+            onProgress(0.18f, Stage.Waiting)
             waitForRun(token, repo, job) { done -> onProgress(0.18f + done * 0.52f, Stage.Waiting) }
-            val result = waitForAsset(token, repo, releaseId, resultAsset) { done -> onProgress(0.71f + done * 0.08f, Stage.Waiting) }
+            val result = waitForAsset(token, repo, releaseId, resultAsset) { done -> onProgress(0.70f + done * 0.08f, Stage.Waiting) }
             downloadedId = result.getLong("id")
             val work = File(context.cacheDir, "cloud-download").apply { deleteRecursively(); mkdirs() }
             val zip = File(work, resultAsset)
             try {
-                downloadAsset(token, repo, result.getLong("id"), zip) { done -> onProgress(0.79f + done * 0.13f, Stage.Downloading) }
+                downloadAsset(token, repo, result.getLong("id"), zip) { done -> onProgress(0.78f + done * 0.15f, Stage.Downloading) }
                 val dir = File(work, "out").apply { deleteRecursively(); mkdirs() }
                 unzip(zip, dir)
                 val saved = saveResults(context, dir) { done -> onProgress(0.93f + done * 0.07f, Stage.Saving) }
@@ -181,7 +181,7 @@ object CloudExport {
         while (id == null) {
             coroutineContext.ensureActive()
             if (System.currentTimeMillis() - start > 180_000) throw CloudException("The cloud workflow did not start in time")
-            val runs = JSONArray(apiJson(token, "GET", "/repos/$repo/actions/runs?event=workflow_dispatch&per_page=50"))
+            val runs = JSONObject(apiJson(token, "GET", "/repos/$repo/actions/runs?event=workflow_dispatch&per_page=50")).getJSONArray("workflow_runs")
             for (i in 0 until runs.length()) {
                 val run = runs.optJSONObject(i) ?: continue
                 if (run.optString("display_title") == title || run.optString("name") == title) { id = run.optLong("id"); break }
@@ -198,7 +198,7 @@ object CloudExport {
             val conclusion = run.optString("conclusion")
             var fraction = 0f
             var failure: String? = null
-            val jobs = JSONArray(apiJson(token, "GET", "/repos/$repo/actions/runs/$runId/jobs"))
+            val jobs = JSONObject(apiJson(token, "GET", "/repos/$repo/actions/runs/$runId/jobs")).getJSONArray("jobs")
             for (i in 0 until jobs.length()) {
                 val one = jobs.optJSONObject(i) ?: continue
                 val steps = one.optJSONArray("steps") ?: continue
@@ -252,7 +252,24 @@ object CloudExport {
         }
         val ranged = if (url.startsWith(Api)) null else probe(url)
         if (ranged != null && ranged.second >= 1 shl 20) downloadRanges(url, ranged.second, destination, progress)
-        else downloadSingle(url, if (url.startsWith(Api)) token else null, destination, progress)
+        else {
+            val signed = if (url.startsWith(Api)) signedLocation(token, repo, assetId) else url
+            downloadSingle(signed, if (signed.startsWith(Api)) token else null, destination, progress)
+        }
+    }
+
+    private fun signedLocation(token: String, repo: String, assetId: Long): String {
+        val connection = URL("$Api/repos/$repo/releases/assets/$assetId").openConnection() as HttpURLConnection
+        connection.instanceFollowRedirects = false
+        connection.setRequestProperty("Authorization", "Bearer $token")
+        connection.setRequestProperty("Accept", "application/octet-stream")
+        connection.setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+        connection.connectTimeout = 30_000
+        connection.readTimeout = 60_000
+        val code = connection.responseCode
+        val location = connection.getHeaderField("Location")
+        connection.disconnect()
+        return if (code in 300..399 && !location.isNullOrBlank()) location else "$Api/repos/$repo/releases/assets/$assetId"
     }
 
     private fun probe(url: String): Pair<Boolean, Long>? = runCatching {
@@ -310,7 +327,7 @@ object CloudExport {
                                 }
                                 break
                             } catch (e: Exception) {
-                                if (++attempt >= 3) throw e
+                                if (++attempt >= 4) throw e
                                 Thread.sleep(1_000L * attempt)
                             }
                         }

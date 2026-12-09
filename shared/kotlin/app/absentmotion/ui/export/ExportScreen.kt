@@ -564,6 +564,11 @@ internal fun ExportScreen(scene: Scene, frame: Int, engine: EngineThread, appSet
         }
         var running: Job? = null
         val work = File(context.cacheDir, "cloud-job-${System.nanoTime()}")
+        fun cloudProgress(done: Float) {
+            val value = done.coerceIn(0f, 1f)
+            (phase as? Phase.Running)?.progress = value
+            ExportRun.progress = value
+        }
         running = app.absentmotion.platform.exportScope(scope).launch {
             var outcome: Boolean? = null
             try {
@@ -576,13 +581,13 @@ internal fun ExportScreen(scene: Scene, frame: Int, engine: EngineThread, appSet
                 val tmp = File(work, "project").apply { mkdirs() }
                 val packer = Exporter(context, engine, app.absentmotion.export.FolderExport(tmp))
                 packer.export(ExportKind.Package, scene, settings.getValue(ExportKind.Package), frame, "cloud-project",
-                    includeAddedEffects = includeAddedEffects, progress = { })
+                    includeAddedEffects = includeAddedEffects, progress = { cloudProgress(it * 0.05f) })
+                cloudProgress(0.05f)
                 val packageFile = tmp.walkTopDown().firstOrNull { it.extension == "absproj" }
                     ?: throw IllegalStateException("The project package could not be built")
                 note = txt(R.string.cloud_uploading)
                 val saved = CloudExport.run(context, packageFile, chosen, s, frame, name, includeAddedEffects) { done, stage ->
-                    (phase as? Phase.Running)?.progress = done
-                    ExportRun.progress = done
+                    cloudProgress(done)
                     note = txt(when (stage) {
                         CloudExport.Stage.Uploading -> R.string.cloud_uploading
                         CloudExport.Stage.Waiting -> R.string.cloud_waiting

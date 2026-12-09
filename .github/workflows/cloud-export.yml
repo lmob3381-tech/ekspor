@@ -50,6 +50,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       JOB: ${{ inputs.job }}
+      RESULT_ASSET: result-${{ inputs.job }}.zip
       ASSET: ${{ inputs.asset }}
       KIND: ${{ inputs.kind }}
       NAME: ${{ inputs.name }}
@@ -128,8 +129,12 @@ jobs:
               json.dump({"ok": False, "error": "The emulator produced no result. See the workflow log."}, f)
           PY
           fi
+          case "$JOB" in
+            *[!A-Za-z0-9._-]*|'') echo "cloud-export: unsafe job id" >&2; exit 1 ;;
+          esac
           (cd cloud/out && zip -qr ../result.zip .)
-          gh release upload cloud-jobs cloud/result.zip --clobber -R "$GITHUB_REPOSITORY"
+          cp cloud/result.zip "cloud/$RESULT_ASSET"
+          gh release upload cloud-jobs "cloud/$RESULT_ASSET" --clobber -R "$GITHUB_REPOSITORY"
       - name: Keep the log
         if: always()
         uses: actions/upload-artifact@v4

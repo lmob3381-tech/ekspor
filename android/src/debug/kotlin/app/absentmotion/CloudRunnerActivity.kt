@@ -58,7 +58,6 @@ class CloudRunnerActivity : Activity() {
 
     private suspend fun runJob(jobFile: File) {
         var outDir = File(filesDir, "cloud/out")
-        var failed = false
         try {
             val job = withContext(Dispatchers.IO) { JSONObject(jobFile.readText()) }
             val packageFile = File(job.getString("package"))
@@ -76,7 +75,8 @@ class CloudRunnerActivity : Activity() {
             val fallback = ExportPrefs(this).load(kind, scene)
             val settings = job.optJSONObject("settings")?.let { settingsFromJson(it, fallback) } ?: fallback
             ExportAudio.mixFor = { document, rate -> OfflineMix.of(this, document, Resampler.ULTRA, rate) }
-            val renderer = EngineThread(Am.PreviewBg.toArgb(), applicationContext) { true }
+            installBundledEffects(report)
+            val renderer = EngineThread(Am.PreviewBg.toArgb(), applicationContext) { false }
             engine = renderer
             ExportRun.visible = false
             ExportRun.begin(this, R.string.export_running_cloud) { scope.cancel() }
@@ -91,7 +91,6 @@ class CloudRunnerActivity : Activity() {
             ExportRun.end(true)
             Log.i("AMCloud", "render finished")
         } catch (t: Throwable) {
-            failed = true
             Log.e("AMCloud", "render failed", t)
             runCatching { writeManifest(outDir, t) }
             ExportRun.end(false)
@@ -99,12 +98,19 @@ class CloudRunnerActivity : Activity() {
             engine?.close()
             engine = null
             ExportAudio.mixFor = null
-            if (!failed) {
-                withContext(Dispatchers.Main) { finishAndRemoveTask() }
-            } else {
-                withContext(Dispatchers.Main) { finishAndRemoveTask() }
-            }
+            withContext(Dispatchers.Main) { finishAndRemoveTask() }
         }
+    }
+
+    private fun installBundledEffects(report: app.absentmotion.library.ImportReport?) {
+        val bundled = report?.bundledEffects.orEmpty()
+        if (bundled.isEmpty()) return
+        val effects = bundled.mapNotNull { (entry, bytes) ->
+            app.absentmotion.effects.readBundledAddedEffect(entry, bytes).second.getOrNull()
+        }
+        if (effects.isEmpty()) return
+        app.absentmotion.effects.AddedEffectStore(applicationContext)
+            .putAll(effects.map { app.absentmotion.effects.AddedEffectPreview(it, true, null) })
     }
 
     private fun writeManifest(outDir: File, error: Throwable?) {

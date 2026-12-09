@@ -3237,4 +3237,15 @@
     <string name="easing_keys_elsewhere">Keyframe Anda ada di tab %1$s. Buka tab itu, lalu ketuk Easing.</string>
     <string name="export_hardware_interpolation">Interpolasi perangkat keras</string>
     <string name="export_hardware_interpolation_hint">NvOFFRUC menggandakan laju bingkai dengan NVIDIA Optical Flow. Durasi berkas tetap sama; kartu NVIDIA lama kembali ke pengodean biasa.</string>
+    <string name="cloud_export">Ekspor cloud</string>
+    <string name="cloud_export_note">Render di GitHub, lalu hasilnya diunduh otomatis</string>
+    <string name="cloud_export_unavailable">Ekspor cloud tidak tersedia di build ini</string>
+    <string name="cloud_packaging">Mengemas proyek...</string>
+    <string name="cloud_uploading">Mengunggah proyek...</string>
+    <string name="cloud_waiting">Merender di GitHub...</string>
+    <string name="cloud_downloading">Mengunduh hasil...</string>
+    <string name="cloud_saving">Menyimpan hasil ekspor...</string>
+    <string name="cloud_failed">Ekspor cloud gagal</string>
+    <string name="cloud_ai_unsupported">AI Smooth tidak dapat berjalan di runner cloud. Pilih interpolasi lain, atau matikan ekspor cloud.</string>
+    <string name="export_running_cloud">Mengekspor di cloud</string>
 </resources>
