@@ -53,10 +53,10 @@ class WebDavTest {
         try {
             val file = File.createTempFile("webdav-", ".zip")
             file.writeBytes(byteArrayOf(1, 2, 3, 4))
-            val url = WebDav.upload("http://127.0.0.1:${server.localPort}/dav/files/me/AbsentMotion", "me", "secret", file, "backup.zip")
+            val url = WebDav.upload("http://127.0.0.1:${server.localPort}/dav/files/me/LeleMotion", "me", "secret", file, "backup.zip")
             assertTrue(url.endsWith("/backup.zip"))
             val got = received.get()!!
-            assertEquals("/dav/files/me/AbsentMotion/backup.zip", got.path)
+            assertEquals("/dav/files/me/LeleMotion/backup.zip", got.path)
             val expected = "Basic " + Base64.getEncoder().encodeToString("me:secret".toByteArray())
             assertEquals(expected, got.auth)
             assertTrue(file.readBytes().contentEquals(got.body))

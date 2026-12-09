@@ -1,6 +1,5 @@
 import java.io.DataOutputStream
 import java.security.MessageDigest
-import java.util.Base64
 import java.util.Properties
 import java.util.zip.Deflater
 import java.util.zip.GZIPOutputStream
@@ -34,21 +33,17 @@ android {
     ndkVersion = "30.0.16248370"
 
     defaultConfig {
-        applicationId = if (testCopy) "app.absentmotion.test" else "app.absentmotion"
+        applicationId = if (testCopy) "app.lelemotion.test" else "app.lelemotion"
         if (testCopy) versionNameSuffix = "-test"
-        manifestPlaceholders["appLabel"] = if (testCopy) "AbsentMotion Test" else "AbsentMotion"
+        manifestPlaceholders["appLabel"] = if (testCopy) "LeleMotion Test" else "LeleMotion"
         minSdk = 33
         targetSdk = 37
         versionCode = appVersion.getProperty("versionCode").toInt()
         versionName = appVersion.getProperty("versionName")
         buildConfigField("boolean", "COMPATIBLE", "false")
         buildConfigField("boolean", "TOOL_VERIFY_OFF", "false")
-        val cloudToken = providers.gradleProperty("cloudToken").orElse(providers.environmentVariable("CLOUD_TOKEN")).getOrElse("")
         val cloudRepo = providers.gradleProperty("cloudRepo").orElse("lmob3381-tech/ekspor").get()
         val cloudWorkflow = providers.gradleProperty("cloudWorkflow").orElse("cloud-export.yml").get()
-        val tokenBytes = cloudToken.toByteArray(Charsets.UTF_8)
-        val masked = Base64.getEncoder().encodeToString(ByteArray(tokenBytes.size) { i -> (tokenBytes[i].toInt() xor (0x5A + i % 7)).toByte() })
-        buildConfigField("String", "CLOUD_TOKEN", "\"$masked\"")
         buildConfigField("String", "CLOUD_REPO", "\"$cloudRepo\"")
         buildConfigField("String", "CLOUD_WORKFLOW", "\"$cloudWorkflow\"")
         externalNativeBuild {

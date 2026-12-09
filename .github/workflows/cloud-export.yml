@@ -45,8 +45,8 @@ concurrency:
 
 jobs:
   render:
-    runs-on: ubuntu-latest
-    timeout-minutes: 170
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
     env:
       GH_TOKEN: ${{ github.token }}
       JOB: ${{ inputs.job }}
@@ -57,27 +57,28 @@ jobs:
       FRAME: ${{ inputs.frame }}
       EFFECTS: ${{ inputs.effects }}
       SETTINGS: ${{ inputs.settings }}
-      PACKAGE: app.absentmotion
     steps:
-      - name: Enable the emulator accelerator
+      - name: Install Linux runtime libraries
         run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libasound2t64 libfontconfig1 libfreetype6 libgl1 \
+            libx11-6 libxext6 libxi6 libxrender1 libxtst6 \
+            libvulkan1 mesa-vulkan-drivers fonts-noto-color-emoji
       - name: Download the runner and the project
         run: |
           set -euo pipefail
-          mkdir -p cloud
-          gh release download runner -R "$GITHUB_REPOSITORY" -p 'absentmotion-runner.apk' -O cloud/runner.apk --clobber
+          mkdir -p cloud/out
+          gh release download runner -R "$GITHUB_REPOSITORY" -p 'lelemotion-linux-runner.tar.gz' -O cloud/runner.tar.gz --clobber
+          tar -xzf cloud/runner.tar.gz -C cloud
           gh release download cloud-jobs -R "$GITHUB_REPOSITORY" -p "$ASSET" -O cloud/job.absproj --clobber
       - name: Describe the job
         run: |
           python3 - <<'PY'
           import json, os
-          cloud = "/data/data/app.absentmotion/files/cloud"
           job = {
-              "package": cloud + "/job.absproj",
-              "out": cloud + "/out",
+              "package": os.path.abspath("cloud/job.absproj"),
+              "out": os.path.abspath("cloud/out"),
               "kind": os.environ["KIND"],
               "name": os.environ["NAME"],
               "frame": int(os.environ.get("FRAME") or 0),
@@ -87,32 +88,15 @@ jobs:
           with open("cloud/job.json", "w", encoding="utf-8") as f:
               json.dump(job, f)
           PY
-      - name: Render on the emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 30
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
-          script: |
-            set -euo pipefail
-            adb install -r cloud/runner.apk
-            adb push cloud/job.absproj /data/local/tmp/job.absproj
-            adb push cloud/job.json /data/local/tmp/job.json
-            adb shell run-as "$PACKAGE" mkdir -p files/cloud
-            adb shell run-as "$PACKAGE" cp /data/local/tmp/job.absproj files/cloud/job.absproj
-            adb shell run-as "$PACKAGE" cp /data/local/tmp/job.json files/cloud/job.json
-            adb shell rm -f /data/local/tmp/job.absproj /data/local/tmp/job.json
-            adb logcat -c
-            adb shell am start -W -n "$PACKAGE/.CloudRunnerActivity" --es job "/data/data/$PACKAGE/files/cloud/job.json"
-            for i in $(seq 1 660); do if adb shell run-as "$PACKAGE" test -f files/cloud/out/cloud-result.json; then break; fi; sleep 10; done
-            adb shell run-as "$PACKAGE" test -f files/cloud/out/cloud-result.json
-            adb logcat -d -s AMCloud AMExport AndroidRuntime > cloud/logcat.txt || true
-            mkdir -p cloud
-            adb exec-out run-as "$PACKAGE" tar -cf - -C files/cloud out > cloud/out.tar || true
-            tar -xf cloud/out.tar -C cloud || true
+      - name: Render natively on Linux (no emulator)
+        env:
+          AM_VULKAN_CPU: "1"
+        run: |
+          set -euo pipefail
+          RUNNER_BIN="$(find cloud/LeleMotion/bin -maxdepth 1 -type f -executable | head -n 1)"
+          test -n "$RUNNER_BIN"
+          "$RUNNER_BIN" --cloud-job cloud/job.json 2>&1 | tee cloud/render.log
+          test -f cloud/out/cloud-result.json
       - name: Publish the result
         if: always()
         run: |
@@ -122,7 +106,7 @@ jobs:
             python3 - <<'PY'
           import json
           with open("cloud/out/cloud-result.json", "w") as f:
-              json.dump({"ok": False, "error": "The emulator produced no result. See the workflow log."}, f)
+              json.dump({"ok": False, "error": "The native Linux renderer produced no result. See the workflow log."}, f)
           PY
           fi
           case "$JOB" in
@@ -138,5 +122,5 @@ jobs:
           name: cloud-result-${{ inputs.job }}
           path: |
             cloud/out
-            cloud/logcat.txt
+            cloud/render.log
           if-no-files-found: ignore

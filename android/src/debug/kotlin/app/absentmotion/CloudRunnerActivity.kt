@@ -9,6 +9,9 @@ import app.absentmotion.audio.OfflineMix
 import app.absentmotion.audio.Resampler
 import app.absentmotion.engine.EngineThread
 import app.absentmotion.export.ExportAudio
+import app.absentmotion.export.ExportDebug
+import app.absentmotion.export.ThermalLevel
+import app.absentmotion.export.ThermalMonitor
 import app.absentmotion.export.ExportKind
 import app.absentmotion.export.ExportPrefs
 import app.absentmotion.export.ExportRun
@@ -74,9 +77,11 @@ class CloudRunnerActivity : Activity() {
             val scene = withContext(Dispatchers.IO) { store.load(report.id) } ?: throw IllegalStateException("The imported project could not be opened")
             val fallback = ExportPrefs(this).load(kind, scene)
             val settings = job.optJSONObject("settings")?.let { settingsFromJson(it, fallback) } ?: fallback
-            ExportAudio.mixFor = { document, rate -> OfflineMix.of(this, document, Resampler.ULTRA, rate) }
+            ThermalMonitor.of(applicationContext).forced = ThermalLevel.Normal
+            ExportDebug.cloudMode = true
+            ExportAudio.mixFor = { document, rate -> OfflineMix.of(this, document, Resampler.HIGH, rate) }
             installBundledEffects(report)
-            val renderer = EngineThread(Am.PreviewBg.toArgb(), applicationContext) { false }
+            val renderer = EngineThread(Am.PreviewBg.toArgb(), applicationContext) { true }
             engine = renderer
             ExportRun.visible = false
             ExportRun.begin(this, R.string.export_running_cloud) { scope.cancel() }
@@ -97,6 +102,8 @@ class CloudRunnerActivity : Activity() {
         } finally {
             engine?.close()
             engine = null
+            ExportDebug.cloudMode = false
+            ThermalMonitor.of(applicationContext).forced = null
             ExportAudio.mixFor = null
             withContext(Dispatchers.Main) { finishAndRemoveTask() }
         }

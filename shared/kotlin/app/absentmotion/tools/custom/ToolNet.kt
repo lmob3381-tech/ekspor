@@ -108,7 +108,7 @@ internal class ToolHttp(
                 socket.soTimeout = READ_MS
                 val output = socket.getOutputStream()
                 output.write(("GET ${target.path} HTTP/1.1\r\nHost: ${if (target.port == 443) target.host else "${target.host}:${target.port}"}\r\n" +
-                    "User-Agent: AbsentMotion-Tool\r\nAccept-Encoding: identity\r\nConnection: close\r\n\r\n").toByteArray(Charsets.US_ASCII))
+                    "User-Agent: LeleMotion-Tool\r\nAccept-Encoding: identity\r\nConnection: close\r\n\r\n").toByteArray(Charsets.US_ASCII))
                 output.flush()
                 val input = socket.getInputStream().buffered()
                 val status = line(input, ::late).split(' ')

@@ -163,7 +163,7 @@ internal fun moduleDescription(name: String): String? {
     val n = name.lowercase(Locale.ROOT)
     graphicsVendor(n)?.let { return "$it graphics driver" }
     return when {
-        n.startsWith("amdesktop") || n.startsWith("libamdesktop") -> "AbsentMotion engine"
+        n.startsWith("amdesktop") || n.startsWith("libamdesktop") -> "LeleMotion engine"
         n.startsWith("skiko") || n.startsWith("libskiko") -> "window drawing"
         n.startsWith("jvm.") || n.startsWith("libjvm") -> "Java runtime"
         n.startsWith("vulkan-1") || n.startsWith("libvulkan") -> "Vulkan loader"

@@ -8,55 +8,53 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 170
-    container: debian:trixie
     env:
       DEBIAN_FRONTEND: noninteractive
-      ANDROID_HOME: /opt/android-sdk
-      ANDROID_NDK: /opt/android-sdk/ndk/30.0.16248370
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Install packages
-        working-directory: /
+      - name: Install build packages
         run: |
-          apt-get update
-          apt-get install -y --no-install-recommends git ca-certificates curl unzip xz-utils bzip2 python3 build-essential clang lld ninja-build openjdk-21-jdk-headless
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            git ca-certificates curl unzip xz-utils bzip2 python3 \
+            build-essential clang lld cmake ninja-build pkg-config nasm yasm \
+            libfontconfig-dev libfreetype-dev libasound2t64 libx11-6 libxext6 \
+            libxi6 libxrender1 libxtst6 libvulkan1 mesa-vulkan-drivers \
+            openjdk-21-jdk-headless
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-      - name: Install the Android SDK
+      - name: Build Skia for Linux x86_64
         run: |
-          mkdir -p "$ANDROID_HOME/cmdline-tools"
-          curl -fsSL -o /tmp/cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
-          echo '2d2d50857e4eb553af5a6dc3ad507a17adf43d115264b1afc116f95c92e5e258  /tmp/cmdline-tools.zip' | sha256sum -c -
-          unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline-tools
-          mv /tmp/cmdline-tools/cmdline-tools "$ANDROID_HOME/cmdline-tools/latest"
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" "cmake;3.31.6" "ndk;30.0.16248370"
-      - name: Prepare the source
+          CC=clang CXX=clang++ linux/skia.sh
+      - name: Build FFamp codec dependencies
         run: |
-          rm -rf third_party/whisper.cpp/models third_party/whisper.cpp/examples third_party/whisper.cpp/bindings third_party/ncnn/examples third_party/ncnn/benchmark third_party/ncnn/python third_party/ncnn/images
-          echo 'org.gradle.java.home=/usr/lib/jvm/java-21-openjdk-amd64' >> gradle.properties
-      - name: Build Skia for the x86_64 emulator
-        run: tools/build_skia.sh compat-x64
-      - name: Build the headless runner
-        run: ./gradlew -PamAbi=x86_64 :app:assembleCompatDebug --no-daemon
-      - name: Name the runner
+          mkdir -p /tmp/ffamp-deps
+          third_party/FFamp/third_party/build_linux.sh /tmp/ffamp-deps
+      - name: Build native Linux headless runner
+        env:
+          FFAMP_DEPS: /tmp/ffamp-deps
+          JAVA_HOME: /usr/lib/jvm/java-21-openjdk-amd64
         run: |
-          apk=$(find android/build/outputs/apk/compat/debug -name '*.apk' | head -1)
-          test -n "$apk"
-          cp "$apk" absentmotion-runner.apk
+          ./gradlew -p pc createDistributable --no-daemon
+      - name: Package the Linux runner
+        run: |
+          APP_DIR="pc/build/compose/binaries/main/app/LeleMotion"
+          test -d "$APP_DIR"
+          tar -C "pc/build/compose/binaries/main/app" -czf lelemotion-linux-runner.tar.gz LeleMotion
+          ls -lh lelemotion-linux-runner.tar.gz
       - name: Publish the runner
         uses: softprops/action-gh-release@v2
         with:
           tag_name: runner
           name: Cloud export runner
-          body: Headless x86_64 renderer used by the cloud export workflow.
+          body: Native Linux x86_64 headless renderer used by the cloud export workflow (no Android emulator).
           prerelease: true
-          files: absentmotion-runner.apk
-      - name: Keep the APK
+          files: lelemotion-linux-runner.tar.gz
+      - name: Keep the runner archive
         uses: actions/upload-artifact@v4
         with:
-          name: runner-apk
-          path: absentmotion-runner.apk
+          name: linux-runner
+          path: lelemotion-linux-runner.tar.gz

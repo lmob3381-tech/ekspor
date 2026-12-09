@@ -356,7 +356,7 @@ internal fun ExportScreen(scene: Scene, frame: Int, engine: EngineThread, appSet
     var lastPhase by remember { mutableStateOf<Phase>(Phase.Idle) }
     var asTemplate by remember { mutableStateOf(false) }
     var templateInfo by remember { mutableStateOf(false) }
-    var cloud by remember { mutableStateOf(CloudExport.available && context.getSharedPreferences("settings", 0).getBoolean("cloud_export", false)) }
+    var cloud by remember { mutableStateOf(CloudExport.available(context) && context.getSharedPreferences("settings", 0).getBoolean("cloud_export", false)) }
     val setCloud: (Boolean) -> Unit = { value ->
         cloud = value
         context.getSharedPreferences("settings", 0).edit().putBoolean("cloud_export", value).apply()
@@ -934,7 +934,7 @@ internal fun ExportScreen(scene: Scene, frame: Int, engine: EngineThread, appSet
                     info()
                     ScrollArea(Modifier.weight(1f), Am.SheetBg, PaddingValues(15.dp), 10.dp) { FileNameField(exportName, kind, options = false) }
                     TemplateToggle(asTemplate, { asTemplate = it }) { templateInfo = true }
-                    CloudToggle(cloud, CloudExport.available, setCloud)
+                    CloudToggle(cloud, CloudExport.available(context), setCloud)
                     bar()
                 }
                 Box(Modifier.width(1.dp).fillMaxHeight().background(Line))
@@ -945,7 +945,7 @@ internal fun ExportScreen(scene: Scene, frame: Int, engine: EngineThread, appSet
                     kindCards()
                 }
                 TemplateToggle(asTemplate, { asTemplate = it }) { templateInfo = true }
-                CloudToggle(cloud, CloudExport.available, setCloud)
+                CloudToggle(cloud, CloudExport.available(context), setCloud)
                 bar()
             }
         }

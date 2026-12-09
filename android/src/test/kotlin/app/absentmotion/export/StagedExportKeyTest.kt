@@ -62,17 +62,17 @@ class StagedExportKeyTest {
     @Test fun anExportSavedAfterItsScreenClosedComesBackAsSaved() {
         val file = java.io.File.createTempFile("staged", ".mp4").apply { deleteOnExit() }
         assertNull(StagedExports.savedWhere(file, "First") { true })
-        StagedExports.markSaved(file, "First", "content://media/1", "Movies/AbsentMotion")
-        assertEquals("Movies/AbsentMotion", StagedExports.savedWhere(file, "First") { it == "content://media/1" })
+        StagedExports.markSaved(file, "First", "content://media/1", "Movies/LeleMotion")
+        assertEquals("Movies/LeleMotion", StagedExports.savedWhere(file, "First") { it == "content://media/1" })
         java.io.File(file.path + ".saved").delete()
     }
 
     @Test fun aRenamedOrDeletedSaveIsNotReportedAsSaved() {
         val file = java.io.File.createTempFile("staged", ".mp4").apply { deleteOnExit() }
-        StagedExports.markSaved(file, "First", "content://media/1", "Movies/AbsentMotion")
+        StagedExports.markSaved(file, "First", "content://media/1", "Movies/LeleMotion")
         assertNull(StagedExports.savedWhere(file, "Second") { true })
         assertNull(StagedExports.savedWhere(file, "First") { false })
-        java.io.File(file.path + ".saved").writeText("Movies/AbsentMotion")
+        java.io.File(file.path + ".saved").writeText("Movies/LeleMotion")
         assertNull(StagedExports.savedWhere(file, "First") { true })
         java.io.File(file.path + ".saved").delete()
     }

@@ -43,4 +43,4 @@ if [ -n "$OPTIONS" ]; then
     JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }$OPTIONS"
     export JAVA_TOOL_OPTIONS
 fi
-exec "$HERE/AbsentMotion" "$@"
+exec "$HERE/LeleMotion" "$@"

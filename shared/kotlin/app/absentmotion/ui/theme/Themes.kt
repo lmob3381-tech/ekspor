@@ -68,8 +68,8 @@ object Themes {
     fun palette(context: Context, id: String, systemDark: Boolean = false): Palette = palette(context, resolve(id, systemDark))
 
     private fun palette(context: Context, id: String): Palette =
-        if (id == CUSTOM) custom(context)?.paletteFor(device) ?: Palette.AbsentMotion
-        else Palette.BuiltIn.firstOrNull { it.first == id }?.let { (name, base) -> Palette.BuiltInDevices[name]?.get(device)?.let { Palette.from(it, base) } ?: base } ?: Palette.AbsentMotion
+        if (id == CUSTOM) custom(context)?.paletteFor(device) ?: Palette.LeleMotion
+        else Palette.BuiltIn.firstOrNull { it.first == id }?.let { (name, base) -> Palette.BuiltInDevices[name]?.get(device)?.let { Palette.from(it, base) } ?: base } ?: Palette.LeleMotion
 
     fun import(context: Context, text: String): Theme {
         val theme = ThemeFile.parse(text)
@@ -80,7 +80,7 @@ object Themes {
 }
 
 object Accents {
-    val Presets: List<Int> = listOf(0xFF3B82F6.toInt(), 0xFF22A861.toInt(), 0xFF9B6BFF.toInt(), 0xFFE8508F.toInt())
+    val Presets: List<Int> = listOf(0xFF00FFAE.toInt(), 0xFF22A861.toInt(), 0xFF3B82F6.toInt(), 0xFF9B6BFF.toInt(), 0xFFE8508F.toInt())
     private val Dark = Color(0xFF17181B)
 
     fun contrast(a: Color, b: Color): Float {

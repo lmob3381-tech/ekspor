@@ -472,6 +472,11 @@ class MainActivity : ComponentActivity() {
         }
         Log.i("AMStart", "onCreate took ${SystemClock.elapsedRealtime() - started} ms")
         androidx.core.view.OneShotPreDrawListener.add(window.decorView) { Log.i("AMStart", "first frame after ${SystemClock.elapsedRealtime() - started} ms") }
+        if (!app.absentmotion.export.CloudTokenStore.hasToken(this)) {
+            window.decorView.post {
+                if (!isFinishing) app.absentmotion.export.CloudTokenPrompt.show(this)
+            }
+        }
     }
 
 
@@ -1049,7 +1054,7 @@ private fun DeskMenuRow(color: Color, menu: @androidx.compose.runtime.Composable
     Box(Modifier.fillMaxWidth().height(44.dp).background(color)) {
         Row(Modifier.fillMaxSize().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             menu()
-            Text("AbsentMotion", Modifier.padding(start = 8.dp), color = if (color.luminance() > 0.5f) Am.Navy else Am.OnDark, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            Text("LeleMotion", Modifier.padding(start = 8.dp), color = if (color.luminance() > 0.5f) Am.Navy else Am.OnDark, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
         }
         if (app.absentmotion.ui.home.DeskModals.open > 0) Box(
             Modifier.matchParentSize().background(Color.Black.copy(alpha = app.absentmotion.ui.home.DeskModals.ScrimAlpha * app.absentmotion.ui.home.DeskModals.fade))

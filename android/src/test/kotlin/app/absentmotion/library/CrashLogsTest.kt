@@ -209,10 +209,10 @@ class CrashLogsTest {
     @Test fun crashTextHidesTheHomeFolderAndTheReportFitsInADiscordMessage() {
         val folder = Files.createTempDirectory("crashlogs").toFile()
         try {
-            writeCrash(folder, 1_000, CrashReason.Engine, "head", "C:\\Users\\Someone\\AppData\\Local\\AbsentMotion\\app.jsa\n/" + "Users/someone/Movies/a.mp4")
+            writeCrash(folder, 1_000, CrashReason.Engine, "head", "C:\\Users\\Someone\\AppData\\Local\\LeleMotion\\app.jsa\n/" + "Users/someone/Movies/a.mp4")
             val text = CrashLogs.text(crashEntries(folder).single())
             for (secret in listOf("Someone", "someone")) assertFalse(text, text.contains(secret))
-            assertTrue(text, text.contains("~\\AppData\\Local\\AbsentMotion"))
+            assertTrue(text, text.contains("~\\AppData\\Local\\LeleMotion"))
             assertTrue(text, text.contains("~/Movies/a.mp4"))
         } finally {
             folder.deleteRecursively()

@@ -712,6 +712,6 @@ internal suspend fun copyPictureToClipboard(context: Context, picture: java.io.F
     picture.copyTo(kept, overwrite = true)
     val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.files", kept)
     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-        runCatching { context.getSystemService(android.content.ClipboardManager::class.java)!!.setPrimaryClip(android.content.ClipData.newUri(context.contentResolver, "AbsentMotion", uri)); true }.getOrDefault(false)
+        runCatching { context.getSystemService(android.content.ClipboardManager::class.java)!!.setPrimaryClip(android.content.ClipData.newUri(context.contentResolver, "LeleMotion", uri)); true }.getOrDefault(false)
     }
 }

@@ -8,19 +8,19 @@ import org.junit.Test
 import java.net.URI
 
 class UpdateSourceTest {
-    private val asset = "$HOME_PAGE/releases/download/v4.1.3/AbsentMotion-4.1.3-foss.apk"
+    private val asset = "$HOME_PAGE/releases/download/v4.1.3/LeleMotion-4.1.3-foss.apk"
 
     @Test fun onlyTheReleaseListAndReleaseFilesOfThisRepositoryMayStartARequest() {
         assertTrue(GitHubSource.allows(URI(GitHubSource.releases), first = true))
         assertTrue(GitHubSource.allows(URI(asset), first = true))
         assertFalse(GitHubSource.allows(URI(asset.replace("https://", "http://")), first = true))
-        assertFalse(GitHubSource.allows(URI("https://github.com/someone/AbsentMotion/releases/download/v4.1.3/a.apk"), first = true))
+        assertFalse(GitHubSource.allows(URI("https://github.com/someone/LeleMotion/releases/download/v4.1.3/a.apk"), first = true))
         assertFalse(GitHubSource.allows(URI(asset.replace("https://github.com/", "https://github.com:8443/")), first = true))
         assertFalse(GitHubSource.allows(URI(asset.replace("https://github.com/", "https://user@github.com/")), first = true))
         assertFalse(GitHubSource.allows(URI("$HOME_PAGE/releases/download/../../x/a.apk"), first = true))
         assertFalse(GitHubSource.allows(URI("https://objects.githubusercontent.com/github-production-release-asset/1/a"), first = true))
         assertFalse(GitHubSource.allows(URI("https://api.github.com/repositories/1/releases"), first = true))
-        assertFalse(GitHubSource.allows(URI("https://example.com/AbsentMotion.apk"), first = true))
+        assertFalse(GitHubSource.allows(URI("https://example.com/LeleMotion.apk"), first = true))
     }
 
     @Test fun redirectsMayOnlyGoToGitHubReleaseStorage() {
@@ -57,10 +57,10 @@ class UpdateSourceTest {
     @Test fun checksumListsGiveTheLineOfTheExactFile() {
         val a = "1".repeat(64)
         val b = "2".repeat(64)
-        val sums = "$a  AbsentMotion-4.1.3-foss.apk\r\n$b *AbsentMotion-4.1.3-play.apk\n${"3".repeat(64)}  AbsentMotion-4.1.3-foss.apk.idsig\n"
-        assertEquals(a, parseSums(sums, "AbsentMotion-4.1.3-foss.apk"))
-        assertEquals(b, parseSums(sums, "AbsentMotion-4.1.3-play.apk"))
-        assertNull(parseSums(sums, "AbsentMotion-4.1.3-compatible.apk"))
+        val sums = "$a  LeleMotion-4.1.3-foss.apk\r\n$b *LeleMotion-4.1.3-play.apk\n${"3".repeat(64)}  LeleMotion-4.1.3-foss.apk.idsig\n"
+        assertEquals(a, parseSums(sums, "LeleMotion-4.1.3-foss.apk"))
+        assertEquals(b, parseSums(sums, "LeleMotion-4.1.3-play.apk"))
+        assertNull(parseSums(sums, "LeleMotion-4.1.3-compatible.apk"))
         assertNull(parseSums("$a  x.apk\n$b  x.apk\n", "x.apk"))
         assertEquals(a, parseSums("$a  x.apk\n$a  x.apk\n", "x.apk"))
         assertNull(parseSums("<html>not found</html>", "x.apk"))

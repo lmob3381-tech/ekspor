@@ -34,7 +34,7 @@ class ToolTrustTest {
     }
 
     private fun notSigned(block: () -> Unit) {
-        try { block(); fail("expected: not signed by AbsentMotion") } catch (e: ToolProblem) { assertEquals(R.string.ctool_not_signed, e.text.id) }
+        try { block(); fail("expected: not signed by LeleMotion") } catch (e: ToolProblem) { assertEquals(R.string.ctool_not_signed, e.text.id) }
     }
 
     private fun ownerSigned(name: String) = unzipTool(java.io.File("../testdata/tools/signed/$name.amtool").readBytes())

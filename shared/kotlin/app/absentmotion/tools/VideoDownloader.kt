@@ -150,7 +150,7 @@ object VideoDownloader : VideoFetcher {
         try {
             connection.connectTimeout = 15_000
             connection.readTimeout = 30_000
-            connection.setRequestProperty("User-Agent", "AbsentMotion")
+            connection.setRequestProperty("User-Agent", "LeleMotion")
             if (connection.responseCode != HttpURLConnection.HTTP_OK) throw DownloadProblem(R.string.downloader_engine_failed, "HTTP ${connection.responseCode}")
             val size = connection.contentLengthLong
             if (size !in 1..(64L shl 20)) throw DownloadProblem(R.string.downloader_engine_failed, "size $size")
@@ -559,7 +559,7 @@ internal fun latestRelease(asset: String): Pair<String, String> {
         connection.instanceFollowRedirects = false
         connection.connectTimeout = 15_000
         connection.readTimeout = 15_000
-        connection.setRequestProperty("User-Agent", "AbsentMotion")
+        connection.setRequestProperty("User-Agent", "LeleMotion")
         connection.responseCode
         connection.getHeaderField("Location")?.substringAfterLast("/tag/", "")
     } finally {
@@ -577,7 +577,7 @@ internal fun readSmall(url: String): String {
     try {
         connection.connectTimeout = 15_000
         connection.readTimeout = 15_000
-        connection.setRequestProperty("User-Agent", "AbsentMotion")
+        connection.setRequestProperty("User-Agent", "LeleMotion")
         if (connection.responseCode != HttpURLConnection.HTTP_OK) throw DownloadProblem(R.string.downloader_engine_failed, "HTTP ${connection.responseCode}")
         return connection.inputStream.use { String(it.readAtMost(1 shl 16), Charsets.UTF_8) }
     } finally {

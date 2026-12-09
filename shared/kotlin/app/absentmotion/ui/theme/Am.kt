@@ -208,7 +208,7 @@ data class Palette(
             "SelectionHandle",
         )
 
-        fun from(colours: Map<String, Color>, base: Palette = AbsentMotion): Palette = Palette(
+        fun from(colours: Map<String, Color>, base: Palette = LeleMotion): Palette = Palette(
             TopBar = colours["TopBar"] ?: base.TopBar,
             PreviewBg = colours["PreviewBg"] ?: base.PreviewBg,
             TimelineBg = colours["TimelineBg"] ?: base.TimelineBg,
@@ -275,7 +275,7 @@ data class Palette(
             SelectionHandle = colours["SelectionHandle"]?.takeIf { it != (colours["OnDark"] ?: base.OnDark) },
         )
 
-        val AbsentMotion = Palette(
+        val LeleMotion = Palette(
             TopBar = Color(0xFF22242A),
             PreviewBg = Color(0xFF14161A),
             TimelineBg = Color(0xFF1C1E24),
@@ -299,11 +299,11 @@ data class Palette(
             Faint = Color(0xFF858B97),
             Inactive = Color(0xFF5A5F6A),
             OnScrim = Color(0xFFFFFFFF),
-            Accent = Color(0xFFFF8F66),
-            AccentLit = Color(0xFFFFB454),
-            AccentGlow = Color(0xFFFFC999),
-            AccentDeep = Color(0xFF5C3626),
-            OnAccent = Color(0xFF17181B),
+            Accent = Color(0xFF00FFAE),
+            AccentLit = Color(0xFF69FC97),
+            AccentGlow = Color(0xFF9CFFD6),
+            AccentDeep = Color(0xFF1B4D3E),
+            OnAccent = Color(0xFF0A1412),
             Cool = Color(0xFF6DB8FF),
             CoolDeep = Color(0xFF24466F),
             Gold = Color(0xFFFFD65C),
@@ -321,12 +321,12 @@ data class Palette(
             HomeBg = Color(0xFFF3F1EE),
             Card = Color(0xFFFFFFFF),
             SheetBg = Color(0xFFE9E6E1),
-            Navy = Color(0xFF2B2825),
-            HomeAccent = Color(0xFFDB5322),
+            Navy = Color(0xFF1D2238),
+            HomeAccent = Color(0xFF009965),
             OnNavy = Color(0xFFFFFFFF),
-            OnNavyAccent = Color(0xFFFFA682),
-            NavyHi = Color(0xFF45403B),
-            NavyLine = Color(0xFF3A3632),
+            OnNavyAccent = Color(0xFF00FFAE),
+            NavyHi = Color(0xFF2D3454),
+            NavyLine = Color(0xFF272D4A),
             HomeInk = Color(0xFF161412),
             HomeMid = Color(0xFF5B554E),
             HomeDim = Color(0xFF6A645D),
@@ -340,14 +340,14 @@ data class Palette(
             PressHome = Color(0x12000000),
         )
 
-        val Dark = AbsentMotion.copy(
+        val Dark = LeleMotion.copy(
             HomeBg = Color(0xFF111318),
             Card = Color(0xFF1C1F27),
             SheetBg = Color(0xFF181B22),
             Navy = Color(0xFFF2F3F5),
-            HomeAccent = Color(0xFFFF7A45),
+            HomeAccent = Color(0xFF00FFAE),
             OnNavy = Color(0xFF111318),
-            OnNavyAccent = Color(0xFFB03F14),
+            OnNavyAccent = Color(0xFF006B48),
             NavyHi = Color(0xFFDADDE3),
             NavyLine = Color(0xFFC9CDD4),
             HomeInk = Color(0xFFF2F3F5),
@@ -387,10 +387,10 @@ data class Palette(
             Faint = Color(0xFF727A8A),
             Inactive = Color(0xFFA9B0BC),
             OnScrim = Color(0xFFFFFFFF),
-            Accent = Color(0xFFB23609),
-            AccentLit = Color(0xFFD04A12),
-            AccentGlow = Color(0xFF9A2E06),
-            AccentDeep = Color(0xFFF5C6AD),
+            Accent = Color(0xFF006B48),
+            AccentLit = Color(0xFF008558),
+            AccentGlow = Color(0xFF006644),
+            AccentDeep = Color(0xFFB8F5DC),
             OnAccent = Color(0xFFFFFFFF),
             Cool = Color(0xFF1A5BA8),
             CoolDeep = Color(0xFFBCD6F4),
@@ -410,9 +410,9 @@ data class Palette(
             Card = Color(0xFFFFFFFF),
             SheetBg = Color(0xFFE8EAEE),
             Navy = Color(0xFF20242B),
-            HomeAccent = Color(0xFFB23609),
+            HomeAccent = Color(0xFF006B48),
             OnNavy = Color(0xFFFFFFFF),
-            OnNavyAccent = Color(0xFFFFA682),
+            OnNavyAccent = Color(0xFF00FFAE),
             NavyHi = Color(0xFF363B44),
             NavyLine = Color(0xFF2D3139),
             HomeInk = Color(0xFF12141A),
@@ -428,7 +428,7 @@ data class Palette(
             PressHome = Color(0x12000000),
         )
 
-        val LightGreen = AbsentMotion.copy(
+        val LightGreen = LeleMotion.copy(
             TopBar = Color(0xFF202332),
             PreviewBg = Color(0xFF141620),
             TimelineBg = Color(0xFF191B27),
@@ -481,7 +481,8 @@ data class Palette(
             PressHome = Color(0x12000000),
         )
 
-        val BuiltIn: List<Pair<String, Palette>> = listOf("AbsentMotion" to AbsentMotion, "Dark" to Dark, "Daylight" to Daylight, "LightGreen" to LightGreen)
+        val BuiltIn: List<Pair<String, Palette>> = listOf("LeleMotion" to LeleMotion, "Dark" to Dark, "Daylight" to Daylight, "LightGreen" to LightGreen)
+        val AbsentMotion: Palette get() = LeleMotion
 
         val BuiltInDevices: Map<String, Map<String, Map<String, Color>>> = mapOf(
             "LightGreen" to mapOf("tablet" to mapOf("Panel" to Color(0xFF202332), "PanelInset" to Color(0xFF262A3C))),
@@ -490,7 +491,7 @@ data class Palette(
 }
 
 object Am {
-    var palette: Palette by globalState { mutableStateOf(Palette.AbsentMotion) }
+    var palette: Palette by globalState { mutableStateOf(Palette.LeleMotion) }
 
     val editorIsLight: Boolean get() = palette.TopBar.luminance() > 0.5f
     val homeIsLight: Boolean get() = palette.HomeBg.luminance() > 0.5f

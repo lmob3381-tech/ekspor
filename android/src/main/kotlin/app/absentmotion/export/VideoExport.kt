@@ -50,6 +50,7 @@ object ExportDebug {
     @Volatile var fakeFreeBytes = -1L
     @Volatile var refuseHardware = false
     @Volatile var failPlayers = 0
+    @Volatile var cloudMode = false
 }
 
 object ExportAudio {
@@ -129,7 +130,7 @@ private fun openVideoEncoder(
         val caps = info.getCapabilitiesForType(mime)
         val rated = runCatching { caps.videoCapabilities!!.getSupportedFrameRatesFor(w, h).upper }.getOrDefault(0.0)
         val key = "${info.name} ${w}x$h ${s.fps}"
-        val high = mime == MediaFormat.MIMETYPE_VIDEO_AVC && key !in HighRefused && caps.profileLevels.any { it.profile == MediaCodecInfo.CodecProfileLevel.AVCProfileHigh }
+        val high = !(ExportDebug.cloudMode && !info.hardware) && mime == MediaFormat.MIMETYPE_VIDEO_AVC && key !in HighRefused && caps.profileLevels.any { it.profile == MediaCodecInfo.CodecProfileLevel.AVCProfileHigh }
         val codec = try { MediaCodec.createByCodecName(info.name) } catch (e: Exception) {
             last = e
             Log.w("AMExport", "cannot create ${info.name}", e)
@@ -138,7 +139,7 @@ private fun openVideoEncoder(
         var highFailed = false
         val rate = encoderBitrate(bitrate ?: videoBitrate(width, height, s), caps.videoCapabilities!!.bitrateRange.let { it.lower..it.upper })
         val mode = bitrateMode(bitrate == null && s.bitrate > 0) { caps.encoderCapabilities?.isBitrateModeSupported(it) == true }
-        for (bestEffort in if (hot || rated < 2.0 * s.fps) listOf(true, false) else listOf(false, true)) for (profile in if (high) listOf(true, false) else listOf(false)) for (picked in listOf(mode, null).distinct()) {
+        for (bestEffort in if (hot || ExportDebug.cloudMode || rated < 2.0 * s.fps) listOf(true, false) else listOf(false, true)) for (profile in if (high) listOf(true, false) else listOf(false)) for (picked in listOf(mode, null).distinct()) {
             try {
                 codec.configure(encoderFormat(info, s, w, h, profile, bestEffort, hot, rate, picked), null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
                 Log.i("AMExport", "encoding with ${info.name}${if (profile) " (High)" else ""}${if (bestEffort) " at best effort" else ""} at $rate bps, mode ${picked ?: "default"}; rated for ${rated.toInt()} fps at ${w}x$h")
@@ -179,7 +180,7 @@ private fun encoderFormat(info: MediaCodecInfo, s: ExportSettings, width: Int, h
     setInteger(MediaFormat.KEY_COLOR_TRANSFER, MediaFormat.COLOR_TRANSFER_SDR_VIDEO)
     if (profile) setInteger(MediaFormat.KEY_PROFILE, MediaCodecInfo.CodecProfileLevel.AVCProfileHigh)
     if (bestEffort) setInteger(MediaFormat.KEY_PRIORITY, 1)
-    if (hot) setInteger(MediaFormat.KEY_OPERATING_RATE, s.fps)
+    if (hot || ExportDebug.cloudMode) setInteger(MediaFormat.KEY_OPERATING_RATE, s.fps)
 }
 
 private fun hardwareEncodes(mime: String, width: Int, height: Int): Boolean = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any {
@@ -257,7 +258,7 @@ private suspend fun encode(
                     if (sample == null && (k == 0 || k == frames / 2)) look(k)
                     progress((i + 1f) / count * drawnShare)
                     if (i % 30 == 0) checkStorage()
-                    pauseMs().takeIf { it > 0 }?.let { delay(it) }
+                    if (!ExportDebug.cloudMode) pauseMs().takeIf { it > 0 }?.let { delay(it) }
                 }
                 flush()
                 encoder.signalEndOfInputStream()

@@ -112,7 +112,7 @@ tasks.withType<JavaExec>().matching { it.name == "run" }.configureEach {
     systemProperty("am.native", file("build/$nativeDir/$nativeName").absolutePath)
     systemProperty("am.repo", file("..").absolutePath)
     systemProperty("skiko.data.path", file("build/skiko").absolutePath)
-    systemProperty("apple.awt.application.name", "AbsentMotion")
+    systemProperty("apple.awt.application.name", "LeleMotion")
     jvmArgs(gcFlags)
     System.getenv("AM_DATA")?.let { systemProperty("am.data", it) }
     System.getenv("AM_LOG")?.let { systemProperty("am.log", it) }
@@ -123,37 +123,37 @@ compose.desktop {
         mainClass = "app.absentmotion.pc.MainKt"
         nativeDistributions {
             if (!isWindows) targetFormats(if (isMac) org.jetbrains.compose.desktop.application.dsl.TargetFormat.Dmg else org.jetbrains.compose.desktop.application.dsl.TargetFormat.Deb)
-            packageName = "AbsentMotion"
+            packageName = "LeleMotion"
             packageVersion = rootDir.resolve("../version.properties").readLines().first { it.startsWith("versionName=") }.substringAfter('=').trim()
-            jvmArgs += gcFlags + "-Dapple.awt.application.name=AbsentMotion"
+            jvmArgs += gcFlags + "-Dapple.awt.application.name=LeleMotion"
             if (isMac && macArch == null) jvmArgs += "-XX:SharedArchiveFile=\$APPDIR/app.jsa"
             if (isWindows) jvmArgs += listOf("-XX:SharedArchiveFile=$appArchive", "-XX:+AutoCreateSharedArchive", "-XX:+VerifySharedSpaces", "-Dam.cdsArchive=$appArchive")
             modules("jdk.localedata", "jdk.management")
             macOS {
                 bundleID = "app.absentmotion.desktop"
                 minimumSystemVersion = "11.0"
-                iconFile.set(file("../macos/AbsentMotion.icns"))
+                iconFile.set(file("../macos/LeleMotion.icns"))
                 infoPlist {
-                    extraKeysRawXml = "<key>NSCameraUsageDescription</key><string>AbsentMotion uses the camera to take photos and record videos for your project.</string><key>NSMicrophoneUsageDescription</key><string>AbsentMotion uses the microphone to record sound with your videos.</string><key>NSLocalNetworkUsageDescription</key><string>AbsentMotion uses your Wi-Fi to send projects between your phone and this computer.</string>"
+                    extraKeysRawXml = "<key>NSCameraUsageDescription</key><string>LeleMotion uses the camera to take photos and record videos for your project.</string><key>NSMicrophoneUsageDescription</key><string>LeleMotion uses the microphone to record sound with your videos.</string><key>NSLocalNetworkUsageDescription</key><string>LeleMotion uses your Wi-Fi to send projects between your phone and this computer.</string>"
                 }
-                fileAssociation("application/x-absentmotion-project", "absproj", "AbsentMotion project")
-                fileAssociation("application/x-absentmotion-project", "amproj", "AbsentMotion project")
-                fileAssociation("text/xml", "xml", "AbsentMotion scene")
+                fileAssociation("application/x-absentmotion-project", "absproj", "LeleMotion project")
+                fileAssociation("application/x-absentmotion-project", "amproj", "LeleMotion project")
+                fileAssociation("text/xml", "xml", "LeleMotion scene")
             }
-            if (!isMac) vendor = "AbsentMotion"
+            if (!isMac) vendor = "LeleMotion"
             windows {
-                iconFile.set(file("../windows/AbsentMotion.ico"))
+                iconFile.set(file("../windows/LeleMotion.ico"))
             }
             linux {
-                packageName = "absentmotion"
-                iconFile.set(file("../linux/AbsentMotion.png"))
+                packageName = "lelemotion"
+                iconFile.set(file("../linux/LeleMotion.png"))
                 shortcut = true
                 menuGroup = "AudioVideo;Video"
                 appCategory = "video"
                 debMaintainer = "noreply@absentmotion.invalid"
-                fileAssociation("application/x-absentmotion-project", "absproj", "AbsentMotion project")
-                fileAssociation("application/x-absentmotion-project", "amproj", "AbsentMotion project")
-                fileAssociation("text/xml", "xml", "AbsentMotion scene")
+                fileAssociation("application/x-absentmotion-project", "absproj", "LeleMotion project")
+                fileAssociation("application/x-absentmotion-project", "amproj", "LeleMotion project")
+                fileAssociation("text/xml", "xml", "LeleMotion scene")
             }
             appResourcesRootDir.set(project.layout.buildDirectory.dir("app-resources"))
         }
@@ -181,15 +181,15 @@ val setupStub = tasks.register<Exec>("setupStub") {
 if (isWindows) tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask>().configureEach {
     dependsOn(setupStub)
     if (targetFormat == org.jetbrains.compose.desktop.application.dsl.TargetFormat.AppImage) {
-        freeArgs.addAll("--app-content", setupDir.get().file("AbsentMotionSetup.exe").asFile.path)
-        doLast { setupDir.get().file("AbsentMotion.exe").asFile.copyTo(destinationDir.get().file("AbsentMotion/AbsentMotion.exe").asFile, overwrite = true) }
+        freeArgs.addAll("--app-content", setupDir.get().file("LeleMotionSetup.exe").asFile.path)
+        doLast { setupDir.get().file("LeleMotion.exe").asFile.copyTo(destinationDir.get().file("LeleMotion/LeleMotion.exe").asFile, overwrite = true) }
     }
 }
 tasks.register<Exec>("packageAmpack") {
     onlyIf { isWindows }
     dependsOn("createDistributable")
     commandLine("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "../windows/setup/build.ps1", "-Version", appVersion,
-        "-App", layout.buildDirectory.dir("compose/binaries/main/app/AbsentMotion").get().asFile.path, "-Out", layout.buildDirectory.dir("compose/binaries/main/ampack").get().asFile.path)
+        "-App", layout.buildDirectory.dir("compose/binaries/main/app/LeleMotion").get().asFile.path, "-Out", layout.buildDirectory.dir("compose/binaries/main/ampack").get().asFile.path)
 }
 tasks.matching { it.name == "createRuntimeImage" }.configureEach {
     inputs.property("javaHome", System.getProperty("java.home"))
@@ -238,7 +238,7 @@ tasks.matching { it.name == "createRuntimeImage" }.configureEach {
 }
 if (macArch != null) tasks.matching { it.name == "createDistributable" }.configureEach {
     doLast {
-        val app = layout.buildDirectory.dir("compose/binaries/main/app/AbsentMotion.app").get().asFile
+        val app = layout.buildDirectory.dir("compose/binaries/main/app/LeleMotion.app").get().asFile
         check(ProcessBuilder("codesign", "--force", "--deep", "-s", "-", app.path).inheritIO().start().waitFor() == 0)
     }
 }
@@ -310,19 +310,19 @@ tasks.test {
 }
 
 tasks.named<Jar>("jar") { from(runtimeStandins.output) }
-tasks.processResources { from("../windows/AbsentMotion.ico") }
+tasks.processResources { from("../windows/LeleMotion.ico") }
 
 tasks.register("installMac") {
     onlyIf { isMac }
     dependsOn("createDistributable")
     doLast {
-        val built = layout.buildDirectory.dir("compose/binaries/main/app/AbsentMotion.app").get().asFile
-        val app = File(providers.gradleProperty("installDir").getOrElse("/Applications"), "AbsentMotion.app")
-        if (ProcessHandle.allProcesses().anyMatch { it.info().command().orElse("").startsWith(app.path + "/") }) throw GradleException("Quit AbsentMotion first: ${app.path} is running")
+        val built = layout.buildDirectory.dir("compose/binaries/main/app/LeleMotion.app").get().asFile
+        val app = File(providers.gradleProperty("installDir").getOrElse("/Applications"), "LeleMotion.app")
+        if (ProcessHandle.allProcesses().anyMatch { it.info().command().orElse("").startsWith(app.path + "/") }) throw GradleException("Quit LeleMotion first: ${app.path} is running")
         fun run(vararg command: String) = check(ProcessBuilder(*command).inheritIO().start().waitFor() == 0) { command.joinToString(" ") }
         run("rm", "-rf", app.path)
         run("ditto", built.path, app.path)
-        val launcher = app.resolve("Contents/MacOS/AbsentMotion")
+        val launcher = app.resolve("Contents/MacOS/LeleMotion")
         val archive = app.resolve("Contents/app/app.jsa")
         val list = layout.buildDirectory.file("cds/classes.lst").get().asFile.apply { parentFile.mkdirs(); delete() }
         fun launch(options: String) = ProcessBuilder(launcher.path, "--warmup").apply { environment()["JAVA_TOOL_OPTIONS"] = options }

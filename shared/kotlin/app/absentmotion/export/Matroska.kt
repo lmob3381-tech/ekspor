@@ -106,8 +106,8 @@ internal class MatroskaWriter(private val out: FileChannel, private val docType:
         infoPosition = position() - segmentStart
         val info = Ebml.bytes {
             Ebml.uint(this, 0x2AD7B1, 1_000_000)
-            Ebml.string(this, 0x4D80, "AbsentMotion")
-            Ebml.string(this, 0x5741, "AbsentMotion")
+            Ebml.string(this, 0x4D80, "LeleMotion")
+            Ebml.string(this, 0x5741, "LeleMotion")
         }
         val head = Ebml.bytes { Ebml.id(this, 0x1549A966); Ebml.size(this, info.size + 11L) }
         put(head + info)

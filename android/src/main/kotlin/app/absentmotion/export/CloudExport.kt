@@ -2,7 +2,6 @@ package app.absentmotion.export
 
 import android.content.Context
 import android.net.Uri
-import android.util.Base64
 import app.absentmotion.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -45,7 +44,7 @@ object CloudExport {
     private const val PollMs = 10_000L
     private const val WaitMinutes = 150L
 
-    val available: Boolean get() = BuildConfig.CLOUD_TOKEN.isNotEmpty()
+    fun available(context: Context): Boolean = CloudTokenStore.hasToken(context)
 
     suspend fun run(
         context: Context,
@@ -57,12 +56,12 @@ object CloudExport {
         includeAddedEffects: Boolean,
         onProgress: (Float, Stage) -> Unit,
     ): CloudSaved = withContext(Dispatchers.IO) {
-        check(available) { "Cloud export is not configured in this build" }
+        check(available(context)) { "A GitHub token is needed for cloud export" }
         if (!packageFile.isFile || packageFile.length() == 0L) throw CloudException("The project package could not be built")
         val job = System.currentTimeMillis().toString(36) + "-" + java.util.UUID.randomUUID().toString().replace("-", "").take(8)
         val jobAsset = "job-$job.absproj"
         val resultAsset = "result-$job.zip"
-        val token = token()
+        val token = token(context)
         val repo = BuildConfig.CLOUD_REPO
         val release = ensureRelease(token, repo)
         val releaseId = release.getLong("id")
@@ -104,13 +103,8 @@ object CloudExport {
         }
     }
 
-    private fun token(): String {
-        val text = BuildConfig.CLOUD_TOKEN
-        if (text.isEmpty()) throw CloudException("Cloud export is not configured in this build")
-        val bytes = Base64.decode(text, Base64.NO_WRAP)
-        for (i in bytes.indices) bytes[i] = (bytes[i].toInt() xor (0x5A + i % 7)).toByte()
-        return String(bytes, Charsets.UTF_8)
-    }
+    private fun token(context: Context): String =
+        CloudTokenStore.load(context) ?: throw CloudException("A GitHub token is needed for cloud export")
 
     private fun ensureRelease(token: String, repo: String): JSONObject {
         val (code, text) = api(token, "GET", "/repos/$repo/releases/tags/$Tag")
@@ -466,7 +460,7 @@ object CloudExport {
         connection.setRequestProperty("Authorization", "Bearer $token")
         connection.setRequestProperty("Accept", "application/vnd.github+json")
         connection.setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
-        connection.setRequestProperty("User-Agent", "AbsentMotion-cloud-export")
+        connection.setRequestProperty("User-Agent", "LeleMotion-cloud-export")
         connection.connectTimeout = 30_000
         connection.readTimeout = 60_000
         if (body != null) {

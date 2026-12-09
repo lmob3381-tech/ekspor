@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.ContentScale
 import app.absentmotion.ui.editor.LocalWide
 
 class AdaptiveSpace(val width: Dp, val height: Dp) {
@@ -114,22 +115,12 @@ fun AdaptiveSections(sections: List<@Composable ColumnScope.() -> Unit>, modifie
     }
 }
 
-private val LogoOrange = Color(0xFFFF5A36)
-
-private val LogoMark: ImageVector = ImageVector.Builder("AbsentMotionLogo", 108.dp, 108.dp, 108f, 108f).apply {
-    listOf(
-        "M31.447,45.792 A24,24 0 0 1 74.785,42",
-        "M44.238,75.925 A24,24 0 0 1 30.131,56.509",
-        "M64.521,75.571 A24,24 0 0 1 54.838,77.985",
-    ).forEach { addPath(addPathNodes(it), stroke = SolidColor(Color.White), strokeLineWidth = 7f, strokeLineCap = StrokeCap.Round) }
-    addPath(addPathNodes("M69.412,68.776 a3.5,3.5 0 1 0 7,0 a3.5,3.5 0 1 0 -7,0 z"), fill = SolidColor(Color.White))
-    addPath(addPathNodes("M47,54 a7,7 0 1 0 14,0 a7,7 0 1 0 -14,0 z"), fill = SolidColor(Color.White))
-}.build()
+private val LogoNavy = Color(0xFF1D2238)
 
 @Composable
 fun AppLogo(size: Dp, modifier: Modifier = Modifier) {
-    Box(modifier.size(size).clip(RoundedCornerShape(size * 0.22f)).background(LogoOrange)) {
-        Image(LogoMark, null, Modifier.fillMaxSize())
+    Box(modifier.size(size).clip(RoundedCornerShape(size * 0.22f)).background(LogoNavy)) {
+        Image(lelemotionLogoPainter(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     }
 }
 

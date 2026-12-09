@@ -15,7 +15,6 @@ jobs:
       DEBIAN_FRONTEND: noninteractive
       ANDROID_HOME: /opt/android-sdk
       ANDROID_NDK: /opt/android-sdk/ndk/30.0.16248370
-      CLOUD_TOKEN: ${{ secrets.CLOUD_TOKEN }}
     steps:
       - name: Install packages
         working-directory: /
@@ -40,13 +39,13 @@ jobs:
           echo 'org.gradle.java.home=/usr/lib/jvm/java-21-openjdk-amd64' >> gradle.properties
       - name: Make a signing key
         run: |
-          keytool -genkeypair -keystore release.jks -alias absentmotion -keyalg RSA -keysize 4096 -validity 10000 \
-            -storepass absentmotion -keypass absentmotion -dname "CN=AbsentMotion Cloud, OU=ekspor, O=lmob3381-tech, L=Jakarta, C=ID"
-          printf 'storeFile=release.jks\nstorePassword=absentmotion\nkeyAlias=absentmotion\nkeyPassword=absentmotion\n' > signing.properties
+          keytool -genkeypair -keystore release.jks -alias lelemotion -keyalg RSA -keysize 4096 -validity 10000 \
+            -storepass lelemotion -keypass lelemotion -dname "CN=LeleMotion Cloud, OU=ekspor, O=lmob3381-tech, L=Jakarta, C=ID"
+          printf 'storeFile=release.jks\nstorePassword=lelemotion\nkeyAlias=lelemotion\nkeyPassword=lelemotion\n' > signing.properties
       - name: Build Skia for 32-bit Android 8
         run: tools/build_skia.sh compat32
       - name: Build the signed 32-bit APK
-        run: ./gradlew :app:assembleCompat32Release -PcloudToken="$CLOUD_TOKEN" --no-daemon
+        run: ./gradlew :app:assembleCompat32Release --no-daemon
       - name: Check the APK
         run: |
           ls -l android/build/outputs/apk/compat32/release/

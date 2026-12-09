@@ -26,10 +26,10 @@ class PendingExportsTest {
         file.delete()
         val pending = PendingExports(file, HashSet())
         pending.add("content://media/external/video/media/7")
-        pending.add("/storage/emulated/0/Movies/AbsentMotion/.123.part")
+        pending.add("/storage/emulated/0/Movies/LeleMotion/.123.part")
         pending.remove("content://media/external/video/media/7")
         pending.add("content://media/external/images/media/11")
-        assertEquals(listOf("/storage/emulated/0/Movies/AbsentMotion/.123.part", "content://media/external/images/media/11"), nextStart(file).abandoned())
+        assertEquals(listOf("/storage/emulated/0/Movies/LeleMotion/.123.part", "content://media/external/images/media/11"), nextStart(file).abandoned())
     }
 
     @Test fun aRecordStaysUntilItsCleanupIsConfirmed() {

@@ -344,7 +344,7 @@ class FontLibrary(context: Context) {
         connection.instanceFollowRedirects = false
         connection.connectTimeout = 10000
         connection.readTimeout = 10000
-        connection.setRequestProperty("User-Agent", "AbsentMotion/1.0")
+        connection.setRequestProperty("User-Agent", "LeleMotion/1.0")
         return try { check(connection.responseCode == 200); connection.inputStream.use(read) } finally { connection.disconnect() }
     }
     private fun copyLimited(input: java.io.InputStream, output: java.io.OutputStream, limit: Int = MAX_FONT_BYTES) {

@@ -20,7 +20,7 @@ class ThemeTest {
     }
 
     private fun assertOnlyChanged(palette: Palette, vararg changed: String) {
-        val base = Palette.AbsentMotion.toMap()
+        val base = Palette.LeleMotion.toMap()
         for ((key, colour) in palette.toMap()) {
             if (key in changed) assertNotEquals("$key should differ", base[key], colour) else assertEquals("$key should be the default", base[key], colour)
         }
@@ -91,17 +91,17 @@ class ThemeTest {
     }
 
     @Test fun namesAreTheFieldsAndAreUnique() {
-        assertEquals(Palette.Names, Palette.AbsentMotion.toMap().keys.toList())
+        assertEquals(Palette.Names, Palette.LeleMotion.toMap().keys.toList())
         assertEquals(Palette.Names.size, Palette.Names.toSet().size)
         assertTrue("name" !in Palette.Names)
     }
 
     @Test fun builtInPalettesAreListedAndDiffer() {
-        assertEquals(listOf("AbsentMotion", "Dark", "Daylight", "LightGreen"), Palette.BuiltIn.map { it.first })
+        assertEquals(listOf("LeleMotion", "Dark", "Daylight", "LightGreen"), Palette.BuiltIn.map { it.first })
         assertTrue(Palette.Dark.HomeBg.luminance() < 0.5f)
-        assertNotEquals(Palette.AbsentMotion, Palette.Daylight)
+        assertNotEquals(Palette.LeleMotion, Palette.Daylight)
         assertTrue(Palette.Daylight.TopBar.luminance() > 0.5f)
-        assertTrue(Palette.AbsentMotion.TopBar.luminance() < 0.5f)
+        assertTrue(Palette.LeleMotion.TopBar.luminance() < 0.5f)
     }
 
     private fun contrast(a: Color, b: Color): Float {

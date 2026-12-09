@@ -98,7 +98,7 @@ class CustomBrush(
             return CustomBrush(
                 name, json.optString("creator").trim().take(80), number("hardness", 1f, 0f, 1f), number("minSize", 0f, 0f, 1f), number("curve", 1f, 0.1f, 5f),
                 number("spacing", 0.1f, 0f, 2f), number("flow", 1f, 0.01f, 1f), number("fade", 0f, 0f, 1f), number("grain", 0f, 0f, 1f), number("grainSize", 1f, 0.05f, 1000f),
-                image("tip.png"), image("texture.png"), "AbsentMotion",
+                image("tip.png"), image("texture.png"), "LeleMotion",
             )
         }
     }

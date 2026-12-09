@@ -74,7 +74,7 @@ internal fun sendHelp(): Pair<Int, Int?> = R.string.send_help_linux to null
 internal fun holdFastWifi(context: Context): () -> Unit {
     val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? android.net.wifi.WifiManager ?: return {}
     val mode = if (android.os.Build.VERSION.SDK_INT >= 29) android.net.wifi.WifiManager.WIFI_MODE_FULL_LOW_LATENCY else android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF
-    val lock = runCatching { wifi.createWifiLock(mode, "AbsentMotion:send").apply { setReferenceCounted(false); acquire() } }.getOrNull() ?: return {}
+    val lock = runCatching { wifi.createWifiLock(mode, "LeleMotion:send").apply { setReferenceCounted(false); acquire() } }.getOrNull() ?: return {}
     return { runCatching { if (lock.isHeld) lock.release() } }
 }
 
