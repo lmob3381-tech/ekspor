@@ -107,12 +107,8 @@ jobs:
             adb shell rm -f /data/local/tmp/job.absproj /data/local/tmp/job.json
             adb logcat -c
             adb shell am start -W -n "$PACKAGE/.CloudRunnerActivity" --es job "/data/data/$PACKAGE/files/cloud/job.json"
-            for i in $(seq 1 660); do
-              if adb shell run-as "$PACKAGE" test -f files/cloud/out/cloud-result.json; then
-                break
-              fi
-              sleep 10
-            done
+            for i in $(seq 1 660); do if adb shell run-as "$PACKAGE" test -f files/cloud/out/cloud-result.json; then break; fi; sleep 10; done
+            adb shell run-as "$PACKAGE" test -f files/cloud/out/cloud-result.json
             adb logcat -d -s AMCloud AMExport AndroidRuntime > cloud/logcat.txt || true
             mkdir -p cloud
             adb exec-out run-as "$PACKAGE" tar -cf - -C files/cloud out > cloud/out.tar || true
