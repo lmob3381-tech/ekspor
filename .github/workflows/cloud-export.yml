@@ -61,13 +61,34 @@ jobs:
       - name: Install Linux runtime libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends software-properties-common
-          sudo add-apt-repository -y ppa:kisak/kisak-mesa
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            libasound2t64 libfontconfig1 libfreetype6 libgl1 \
-            libx11-6 libxext6 libxi6 libxrender1 libxtst6 \
-            libvulkan1 mesa-vulkan-drivers fonts-noto-color-emoji
+          sudo apt-get install -y --no-install-recommends             libasound2t64 libfontconfig1 libfreetype6 libgl1             libx11-6 libxext6 libxi6 libxrender1 libxtst6             libvulkan1 mesa-vulkan-drivers fonts-noto-color-emoji unzip
+
+      - name: Cache SwiftShader Vulkan CPU driver
+        id: cache_swiftshader
+        uses: actions/cache@v4
+        with:
+          path: cloud/swiftshader
+          key: swiftshader-linux64-v1
+
+      - name: Install SwiftShader Vulkan CPU driver
+        if: steps.cache_swiftshader.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p cloud/swiftshader
+          CHS_URL="$(python3 - <<'PY'
+          import json, urllib.request
+          with urllib.request.urlopen("https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json", timeout=30) as r:
+              data = json.load(r)
+          for d in data["channels"]["Stable"]["downloads"]["chrome-headless-shell"]:
+              if d["platform"] == "linux64":
+                  print(d["url"])
+                  break
+          PY
+          )"
+          curl -fsSL "$CHS_URL" -o /tmp/chs.zip
+          unzip -oqj /tmp/chs.zip '*/libvk_swiftshader.so' '*/vk_swiftshader_icd.json' -d cloud/swiftshader
+          rm -f /tmp/chs.zip
+          ls -lh cloud/swiftshader
 
       - name: Resolve runner release version
         id: runner_meta
@@ -120,10 +141,41 @@ jobs:
           export OPENBLAS_NUM_THREADS="$CORES"
           RUNNER_BIN="$(find cloud/LeleMotion/bin -maxdepth 1 -type f -executable | head -n 1)"
           test -n "$RUNNER_BIN"
-          if ! AM_VULKAN_CPU=1 LP_NATIVE_VECTOR_WIDTH=128 LP_NUM_THREADS="$CORES" GALLIVM_PERF=no_aos_sampling "$RUNNER_BIN" --cloud-job cloud/job.json 2>&1 | tee cloud/render.log; then
-            echo "Vulkan CPU crashed or failed; falling back to pure Skia CPU (AM_SOFTWARE_RENDER=1)..."
-            rm -f hs_err_pid*.log core*
-            AM_SOFTWARE_RENDER=1 "$RUNNER_BIN" --cloud-job cloud/job.json 2>&1 | tee -a cloud/render.log
+
+          SWIFTSHADER_ICD="$PWD/cloud/swiftshader/vk_swiftshader_icd.json"
+          if [ -f "$SWIFTSHADER_ICD" ] && [ -f "$PWD/cloud/swiftshader/libvk_swiftshader.so" ]; then
+            python3 - <<'PY'
+          import json, os
+          icd_path = os.path.abspath("cloud/swiftshader/vk_swiftshader_icd.json")
+          with open(icd_path, "r", encoding="utf-8") as f:
+              data = json.load(f)
+          data.setdefault("ICD", {})["library_path"] = os.path.abspath("cloud/swiftshader/libvk_swiftshader.so")
+          with open(icd_path, "w", encoding="utf-8") as f:
+              json.dump(data, f)
+          PY
+          fi
+
+          run_ok=0
+          if [ -f "$SWIFTSHADER_ICD" ]; then
+            echo "Trying SwiftShader Vulkan CPU..." | tee cloud/render.log
+            if AM_VULKAN_CPU=1 VK_ICD_FILENAMES="$SWIFTSHADER_ICD" VK_DRIVER_FILES="$SWIFTSHADER_ICD" "$RUNNER_BIN" --cloud-job cloud/job.json 2>&1 | tee -a cloud/render.log; then
+              run_ok=1
+            else
+              echo "SwiftShader Vulkan CPU crashed or failed; falling back to Mesa Lavapipe..." | tee -a cloud/render.log
+              rm -f hs_err_pid*.log core*
+              rm -rf cloud/out/*
+            fi
+          fi
+
+          if [ "$run_ok" -eq 0 ]; then
+            if AM_VULKAN_CPU=1 LP_NATIVE_VECTOR_WIDTH=128 LP_NUM_THREADS="$CORES" GALLIVM_PERF=no_aos_sampling "$RUNNER_BIN" --cloud-job cloud/job.json 2>&1 | tee -a cloud/render.log; then
+              run_ok=1
+            else
+              echo "Mesa Lavapipe crashed or failed; falling back to pure Skia CPU (AM_SOFTWARE_RENDER=1)..." | tee -a cloud/render.log
+              rm -f hs_err_pid*.log core*
+              rm -rf cloud/out/*
+              AM_SOFTWARE_RENDER=1 "$RUNNER_BIN" --cloud-job cloud/job.json 2>&1 | tee -a cloud/render.log
+            fi
           fi
           test -f cloud/out/cloud-result.json
 
