@@ -40,7 +40,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: cloud-export
+  group: cloud-export-${{ inputs.job }}
   cancel-in-progress: false
 
 jobs:
@@ -65,13 +65,31 @@ jobs:
             libasound2t64 libfontconfig1 libfreetype6 libgl1 \
             libx11-6 libxext6 libxi6 libxrender1 libxtst6 \
             libvulkan1 mesa-vulkan-drivers fonts-noto-color-emoji
+
+      - name: Resolve runner release version
+        id: runner_meta
+        run: |
+          TAG_ID="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/runner" --jq '.assets[] | select(.name=="lelemotion-linux-runner.tar.gz") | "\(.id)-\(.updated_at)"' 2>/dev/null || echo 'latest')"
+          echo "key=linux-runner-${TAG_ID//[: ]/_}" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Linux runner binary
+        id: cache_runner
+        uses: actions/cache@v4
+        with:
+          path: cloud/LeleMotion
+          key: ${{ steps.runner_meta.outputs.key }}
+
       - name: Download the runner and the project
         run: |
           set -euo pipefail
           mkdir -p cloud/out
-          gh release download runner -R "$GITHUB_REPOSITORY" -p 'lelemotion-linux-runner.tar.gz' -O cloud/runner.tar.gz --clobber
-          tar -xzf cloud/runner.tar.gz -C cloud
+          if [ "${{ steps.cache_runner.outputs.cache-hit }}" != "true" ] || [ ! -d cloud/LeleMotion/bin ]; then
+            gh release download runner -R "$GITHUB_REPOSITORY" -p 'lelemotion-linux-runner.tar.gz' -O cloud/runner.tar.gz --clobber
+            tar -xzf cloud/runner.tar.gz -C cloud
+            rm -f cloud/runner.tar.gz
+          fi
           gh release download cloud-jobs -R "$GITHUB_REPOSITORY" -p "$ASSET" -O cloud/job.absproj --clobber
+
       - name: Describe the job
         run: |
           python3 - <<'PY'
@@ -88,15 +106,24 @@ jobs:
           with open("cloud/job.json", "w", encoding="utf-8") as f:
               json.dump(job, f)
           PY
+
       - name: Render natively on Linux (no emulator)
         env:
           AM_VULKAN_CPU: "1"
+          MALLOC_ARENA_MAX: "4"
         run: |
           set -euo pipefail
+          CORES="$(nproc)"
+          export LP_NUM_THREADS="$CORES"
+          export OMP_NUM_THREADS="$CORES"
+          export OPENBLAS_NUM_THREADS="$CORES"
+          export JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=80 -XX:ActiveProcessorCount=$CORES"
+          echo "Maximizing runner resources: cores=$CORES RAM=$(free -h | awk '/Mem:/ {print $2}')"
           RUNNER_BIN="$(find cloud/LeleMotion/bin -maxdepth 1 -type f -executable | head -n 1)"
           test -n "$RUNNER_BIN"
-          "$RUNNER_BIN" --cloud-job cloud/job.json 2>&1 | tee cloud/render.log
+          sudo -E nice -n -10 "$RUNNER_BIN" --cloud-job cloud/job.json 2>&1 | tee cloud/render.log
           test -f cloud/out/cloud-result.json
+
       - name: Publish the result
         if: always()
         run: |
@@ -115,6 +142,7 @@ jobs:
           (cd cloud/out && zip -qr ../result.zip .)
           cp cloud/result.zip "cloud/$RESULT_ASSET"
           gh release upload cloud-jobs "cloud/$RESULT_ASSET" --clobber -R "$GITHUB_REPOSITORY"
+
       - name: Keep the log
         if: always()
         uses: actions/upload-artifact@v4
