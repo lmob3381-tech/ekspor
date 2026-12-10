@@ -109,7 +109,6 @@ jobs:
 
       - name: Render natively on Linux (no emulator)
         env:
-          AM_VULKAN_CPU: "1"
           MALLOC_ARENA_MAX: "4"
         run: |
           set -euo pipefail
@@ -118,9 +117,10 @@ jobs:
           export OPENBLAS_NUM_THREADS="$CORES"
           RUNNER_BIN="$(find cloud/LeleMotion/bin -maxdepth 1 -type f -executable | head -n 1)"
           test -n "$RUNNER_BIN"
-          if ! "$RUNNER_BIN" --cloud-job cloud/job.json 2>&1 | tee cloud/render.log; then
-            ls -la hs_err_pid*.log 2>/dev/null && head -n 80 hs_err_pid*.log || true
-            exit 1
+          if ! AM_VULKAN_CPU=1 "$RUNNER_BIN" --cloud-job cloud/job.json 2>&1 | tee cloud/render.log; then
+            echo "Vulkan CPU crashed or failed; falling back to pure Skia CPU (AM_SOFTWARE_RENDER=1)..."
+            rm -f hs_err_pid*.log core*
+            AM_SOFTWARE_RENDER=1 "$RUNNER_BIN" --cloud-job cloud/job.json 2>&1 | tee -a cloud/render.log
           fi
           test -f cloud/out/cloud-result.json
 
