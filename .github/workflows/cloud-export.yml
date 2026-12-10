@@ -117,7 +117,7 @@ jobs:
           export OPENBLAS_NUM_THREADS="$CORES"
           RUNNER_BIN="$(find cloud/LeleMotion/bin -maxdepth 1 -type f -executable | head -n 1)"
           test -n "$RUNNER_BIN"
-          if ! AM_VULKAN_CPU=1 "$RUNNER_BIN" --cloud-job cloud/job.json 2>&1 | tee cloud/render.log; then
+          if ! AM_VULKAN_CPU=1 LP_NATIVE_VECTOR_WIDTH=128 LP_NUM_THREADS="$CORES" GALLIVM_PERF=no_aos_sampling "$RUNNER_BIN" --cloud-job cloud/job.json 2>&1 | tee cloud/render.log; then
             echo "Vulkan CPU crashed or failed; falling back to pure Skia CPU (AM_SOFTWARE_RENDER=1)..."
             rm -f hs_err_pid*.log core*
             AM_SOFTWARE_RENDER=1 "$RUNNER_BIN" --cloud-job cloud/job.json 2>&1 | tee -a cloud/render.log
