@@ -1644,8 +1644,27 @@ void PlayInDevice(SkCanvas* canvas, const SkPicture* picture) {
     canvas->restore();
 }
 
+static int ShutterSampleCap() {
+    static const int cap = []() -> int {
+        const char* v = std::getenv("AM_SHUTTER_MAX_SAMPLES");
+        if (!v || !*v) return 0;
+        const int n = std::atoi(v);
+        return n > 0 ? std::max(n, 2) : 0;
+    }();
+    return cap;
+}
+
+static bool FastShutterEnv() {
+    static const bool fast = []() -> bool {
+        const char* v = std::getenv("AM_FAST_SHUTTER");
+        return v && *v && std::strcmp(v, "0") != 0;
+    }();
+    return fast;
+}
+
 void DrawShuttered(SkCanvas* canvas, const std::vector<Layer>& siblings, const Layer& l, double timeMs,
                    const MediaPictures& pictures, const Override& ov, const ShutterBlur& shutter) {
+    const bool fastShutter = shutter.fast || FastShutterEnv();
     const double open = 1000.0 / std::max(gScene ? gScene->fps : 30, 1) * shutter.angle / 360;
     Override sample = ov;
     sample.shuttered = true;
@@ -1654,7 +1673,7 @@ void DrawShuttered(SkCanvas* canvas, const std::vector<Layer>& siblings, const L
     FrozenScope scope(restricted ? &frozen : gFrozen);
     SkPaint composite;
     const double lead = shutter.trailing ? 0 : open / 2;
-    if (shutter.fast) {
+    if (fastShutter) {
         const SkPoint middle = ShapePath(l, l.localTime(timeMs)).getBounds().center();
         const SkVector moved = SiblingMatrix(siblings, l, timeMs + lead).mapPoint(middle) -
                                SiblingMatrix(siblings, l, timeMs + lead - open).mapPoint(middle);
@@ -1668,7 +1687,7 @@ void DrawShuttered(SkCanvas* canvas, const std::vector<Layer>& siblings, const L
         sample.blend = true;
         sample.mode = SkBlendMode::kSrcOver;
     }
-    if (shutter.fast) {
+    if (fastShutter) {
         canvas->saveLayer(nullptr, &composite);
         DrawOne(canvas, siblings, l, timeMs, pictures, sample);
         canvas->restore();
@@ -1687,6 +1706,7 @@ void DrawShuttered(SkCanvas* canvas, const std::vector<Layer>& siblings, const L
                         ? true : Steady(siblings, l, at(0), at(1));
     int samples = shutter.samples;
     if (shutter.adaptive && !steady) samples = std::clamp((int)std::ceil(Reach(siblings, l, timeMs + lead - open / 2, open) / 2), samples, 64);
+    if (const int cap = ShutterSampleCap(); cap > 0) samples = std::min(samples, cap);
     const SkPoint middle = ShapePath(l, l.localTime(timeMs)).getBounds().center();
     const auto gap = [&](int from, int to) {
         if (steady) return SkVector{0, 0};
@@ -1717,7 +1737,8 @@ void DrawShuttered(SkCanvas* canvas, const std::vector<Layer>& siblings, const L
         const SkRect shown = ContentRect(l, timeMs, SiblingMatrix(siblings, l, timeMs), &body, true, false, SIZE_MAX) ? toDevice.mapRect(body) : SkRect::MakeEmpty();
         const float spacing = std::clamp(std::min(shown.width(), shown.height()) / 2, 1.0f, 2.0f) / std::max(toDevice.getMaxScale(), 1e-3f);
         const int64_t budget = std::max<int64_t>(samples, (int64_t)64 * 1920 * 1080 / std::max<int64_t>((int64_t)region.width() * region.height(), 1));
-        const int dense = (int)std::min<int64_t>(std::clamp((int)std::ceil(Reach(siblings, l, timeMs + lead - open / 2, open) / spacing), samples, 256), budget);
+        int dense = (int)std::min<int64_t>(std::clamp((int)std::ceil(Reach(siblings, l, timeMs + lead - open / 2, open) / spacing), samples, 256), budget);
+        if (const int cap = ShutterSampleCap(); cap > 0) dense = std::min(dense, cap);
         const SkMatrix local = canvas->getTotalMatrix();
         canvas->save();
         canvas->concat(fromDevice);
