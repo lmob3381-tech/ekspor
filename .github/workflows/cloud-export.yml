@@ -134,6 +134,7 @@ jobs:
       - name: Render natively on Linux (no emulator)
         env:
           MALLOC_ARENA_MAX: "4"
+          AM_FAST_SHUTTER: "1"
           AM_SHUTTER_MAX_SAMPLES: "4"
         run: |
           set -euo pipefail
