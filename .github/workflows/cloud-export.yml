@@ -113,8 +113,11 @@ jobs:
             tar -xzf cloud/runner.tar.gz -C cloud
             rm -f cloud/runner.tar.gz
           fi
-          gh release download cloud-jobs -R "$GITHUB_REPOSITORY" -p "$ASSET" -O cloud/job.absproj --clobber
-
+          if [[ "$ASSET" == http://* || "$ASSET" == https://* ]]; then
+            curl -fsSL "$ASSET" -o cloud/job.absproj
+          else
+            gh release download cloud-jobs -R "$GITHUB_REPOSITORY" -p "$ASSET" -O cloud/job.absproj --clobber
+          fi
       - name: Describe the job
         run: |
           python3 - <<'PY'
