@@ -62,66 +62,25 @@ jobs:
       - name: Install Linux runtime libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends             libasound2t64 libfontconfig1 libfreetype6 libgl1             libx11-6 libxext6 libxi6 libxrender1 libxtst6             libvulkan1 mesa-vulkan-drivers fonts-noto-color-emoji unzip
-
-      - name: Cache SwiftShader Vulkan CPU driver
-        id: cache_swiftshader
-        uses: actions/cache@v4
-        with:
-          path: cloud/swiftshader
-          key: swiftshader-linux64-v1
-
-      - name: Install SwiftShader Vulkan CPU driver
-        if: steps.cache_swiftshader.outputs.cache-hit != 'true'
-        run: |
-          set -euo pipefail
-          mkdir -p cloud/swiftshader
-          CHS_URL="$(python3 - <<'PY'
-          import json, urllib.request
-          with urllib.request.urlopen("https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json", timeout=30) as r:
-              data = json.load(r)
-          for d in data["channels"]["Stable"]["downloads"]["chrome-headless-shell"]:
-              if d["platform"] == "linux64":
-                  print(d["url"])
-                  break
-          PY
-          )"
-          curl -fsSL "$CHS_URL" -o /tmp/chs.zip
-          unzip -oqj /tmp/chs.zip '*/libvk_swiftshader.so' '*/vk_swiftshader_icd.json' -d cloud/swiftshader
-          rm -f /tmp/chs.zip
-          ls -lh cloud/swiftshader
-
-      - name: Resolve runner release version
-        id: runner_meta
-        run: |
-          TAG_ID="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/runner" --jq '.assets[] | select(.name=="lelemotion-linux-runner.tar.gz") | "\(.id)-\(.updated_at)"' 2>/dev/null || echo 'latest')"
-          echo "key=linux-runner-${TAG_ID//[: ]/_}" >> "$GITHUB_OUTPUT"
-
-      - name: Cache Linux runner binary
-        id: cache_runner
-        uses: actions/cache@v4
-        with:
-          path: cloud/LeleMotion
-          key: ${{ steps.runner_meta.outputs.key }}
-
+          sudo apt-get install -y --no-install-recommends \
+            libasound2t64 libfontconfig1 libfreetype6 libgl1 \
+            libx11-6 libxext6 libxi6 libxrender1 libxtst6 \
+            libvulkan1 mesa-vulkan-drivers fonts-noto-color-emoji
       - name: Download the runner and the project
         run: |
           set -euo pipefail
           mkdir -p cloud/out
-          if [ "${{ steps.cache_runner.outputs.cache-hit }}" != "true" ] || [ ! -d cloud/LeleMotion/bin ]; then
-            gh release download runner -R "$GITHUB_REPOSITORY" -p 'lelemotion-linux-runner.tar.gz' -O cloud/runner.tar.gz --clobber
-            tar -xzf cloud/runner.tar.gz -C cloud
-            rm -f cloud/runner.tar.gz
-          fi
+          echo "[cloud-export] Downloading runner..."
+          gh release download runner -R "$GITHUB_REPOSITORY" -p 'lelemotion-linux-runner.tar.gz' -O cloud/runner.tar.gz --clobber
+          tar -xzf cloud/runner.tar.gz -C cloud
+          echo "[cloud-export] Downloading project payload..."
           if [[ "$ASSET" == http://* || "$ASSET" == https://* ]]; then
-            curl -fsSL "$ASSET" -o cloud/job.absproj
+            curl -fsSL --retry 3 --retry-delay 2 --connect-timeout 15 --max-time 120 "$ASSET" -o cloud/job.absproj
           else
-            if [[ "$ASSET" == http://* || "$ASSET" == https://* ]]; then
-              curl -fsSL --retry 3 --retry-delay 2 --connect-timeout 15 --max-time 120 "$ASSET" -o cloud/job.absproj
-            else
-              gh release download cloud-jobs -R "$GITHUB_REPOSITORY" -p "$ASSET" -O cloud/job.absproj --clobber
-            fi
+            gh release download cloud-jobs -R "$GITHUB_REPOSITORY" -p "$ASSET" -O cloud/job.absproj --clobber
           fi
+          test -s cloud/job.absproj
+          ls -lh cloud/job.absproj
       - name: Describe the job
         run: |
           python3 - <<'PY'
@@ -138,131 +97,84 @@ jobs:
           with open("cloud/job.json", "w", encoding="utf-8") as f:
               json.dump(job, f)
           PY
-
       - name: Render natively on Linux (no emulator)
         env:
-          MALLOC_ARENA_MAX: "4"
-          AM_FAST_SHUTTER: "1"
-          AM_SHUTTER_MAX_SAMPLES: "4"
+          AM_VULKAN_CPU: "1"
         run: |
           set -euo pipefail
-          CORES="$(nproc)"
-          export OMP_NUM_THREADS="$CORES"
-          export OPENBLAS_NUM_THREADS="$CORES"
           RUNNER_BIN="$(find cloud/LeleMotion/bin -maxdepth 1 -type f -executable | head -n 1)"
           test -n "$RUNNER_BIN"
 
-          SWIFTSHADER_ICD="$PWD/cloud/swiftshader/vk_swiftshader_icd.json"
-          if [ -f "$SWIFTSHADER_ICD" ] && [ -f "$PWD/cloud/swiftshader/libvk_swiftshader.so" ]; then
-            python3 - <<'PY'
-          import json, os
-          icd_path = os.path.abspath("cloud/swiftshader/vk_swiftshader_icd.json")
-          with open(icd_path, "r", encoding="utf-8") as f:
-              data = json.load(f)
-          data.setdefault("ICD", {})["library_path"] = os.path.abspath("cloud/swiftshader/libvk_swiftshader.so")
-          with open(icd_path, "w", encoding="utf-8") as f:
-              json.dump(data, f)
-          PY
-          fi
+          # Stream output runner & upload progress-<JOB>.json secara realtime ke release cloud-jobs
+          python3 -u - "$RUNNER_BIN" <<'PY'
+          import json, os, re, subprocess, sys, time
 
-          # Stream runner stdout realtime, upload cloud/progress-${JOB}.json ke release
-          # cloud-jobs (throttle min 2.5 detik, force saat 100%), tetap simpan cloud/render.log.
-          # Urutan fallback dipertahankan: SwiftShader -> Mesa Lavapipe -> Skia CPU.
-          python3 -u - "$RUNNER_BIN" "$SWIFTSHADER_ICD" "$CORES" <<'PY'
-          import glob, json, os, re, shutil, subprocess, sys, time
-
-          runner_bin, swiftshader_icd, cores = sys.argv[1], sys.argv[2], sys.argv[3]
+          runner_bin = sys.argv[1]
           repo = os.environ["GITHUB_REPOSITORY"]
-          prog_file = os.path.abspath(os.path.join("cloud", os.environ["PROGRESS_ASSET"]))
+          prog_asset = os.environ["PROGRESS_ASSET"]
+          prog_file = os.path.abspath(f"cloud/{prog_asset}")
           log_file = os.path.abspath("cloud/render.log")
-          pct_re = re.compile(r"LMCloud:.*progress\s+(\d+)%", re.I)
-          frame_re = re.compile(r"frame\s+(\d+)\s*/\s*(\d+)", re.I)
 
-          state = {"pct": 0, "frame": 0, "totalFrames": 0, "updatedAt": int(time.time() * 1000)}
           last_upload = 0.0
           last_payload = None
+          pct_re = re.compile(r"LMCloud:\s*progress\s+(\d+)%", re.I)
+          frame_re = re.compile(r"frame\s+(\d+)\s*/\s*(\d+)", re.I)
 
-          def push_progress(force=False):
+          def push_progress(payload, force=False):
               global last_upload, last_payload
               now = time.time()
-              payload = dict(state)
               if not force and payload == last_payload:
                   return
-              if not force and (now - last_upload) < 2.5:
+              if not force and (now - last_upload) < 8.0:
                   return
-              try:
-                  with open(prog_file, "w", encoding="utf-8") as f:
-                      json.dump(payload, f)
-                  subprocess.run(
-                      ["gh", "release", "upload", "cloud-jobs", prog_file, "--clobber", "-R", repo],
-                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60,
-                  )
-              except Exception:
-                  pass
+              with open(prog_file, "w", encoding="utf-8") as f:
+                  json.dump(payload, f)
+              subprocess.run(
+                  ["gh", "release", "upload", "cloud-jobs", prog_file, "--clobber", "-R", repo],
+                  stdout=subprocess.DEVNULL,
+                  stderr=subprocess.DEVNULL,
+              )
               last_upload = now
-              last_payload = payload
+              last_payload = dict(payload)
 
-          attempts = []
-          if os.path.isfile(swiftshader_icd):
-              attempts.append(("Trying SwiftShader Vulkan CPU...",
-                  {"AM_VULKAN_CPU": "1", "VK_ICD_FILENAMES": swiftshader_icd, "VK_DRIVER_FILES": swiftshader_icd},
-                  "SwiftShader Vulkan CPU crashed or failed; falling back to Mesa Lavapipe..."))
-          attempts.append((None,
-              {"AM_VULKAN_CPU": "1", "LP_NATIVE_VECTOR_WIDTH": "128", "LP_NUM_THREADS": cores, "GALLIVM_PERF": "no_aos_sampling"},
-              "Mesa Lavapipe crashed or failed; falling back to pure Skia CPU (AM_SOFTWARE_RENDER=1)..."))
-          attempts.append((None, {"AM_SOFTWARE_RENDER": "1"}, None))
+          state = {"pct": 0, "updatedAt": int(time.time() * 1000)}
+          push_progress(state, force=True)
 
-          push_progress(force=True)
-          final_rc = 1
           with open(log_file, "w", encoding="utf-8") as lf:
-              def emit(line):
-                  sys.stdout.write(line); sys.stdout.flush()
-                  lf.write(line); lf.flush()
-              for idx, (banner, extra_env, fail_banner) in enumerate(attempts):
-                  if banner:
-                      emit(banner + "\n")
-                  state.update({"pct": 0, "frame": 0, "totalFrames": 0, "updatedAt": int(time.time() * 1000)})
-                  if idx > 0:
-                      push_progress(force=True)
-                  env = dict(os.environ); env.update(extra_env)
-                  proc = subprocess.Popen(
-                      [runner_bin, "--cloud-job", "cloud/job.json"],
-                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                      text=True, bufsize=1, env=env,
-                  )
-                  for line in proc.stdout:
-                      emit(line)
-                      changed = False
-                      m_pct = pct_re.search(line)
-                      if m_pct:
-                          state["pct"] = int(m_pct.group(1)); changed = True
-                      m_fr = frame_re.search(line)
-                      if m_fr:
-                          state["frame"] = int(m_fr.group(1))
-                          state["totalFrames"] = int(m_fr.group(2))
-                          if state["totalFrames"] > 0 and not m_pct:
-                              state["pct"] = min(100, round(state["frame"] / state["totalFrames"] * 100))
-                          changed = True
-                      if changed:
-                          state["updatedAt"] = int(time.time() * 1000)
-                          push_progress(force=(state.get("pct") == 100))
-                  final_rc = proc.wait()
-                  if final_rc == 0:
-                      break
-                  if fail_banner:
-                      emit(fail_banner + "\n")
-                      for junk in glob.glob("hs_err_pid*.log") + glob.glob("core*"):
-                          try: os.remove(junk)
-                          except OSError: pass
-                      for path in glob.glob("cloud/out/*"):
-                          if os.path.isdir(path): shutil.rmtree(path, ignore_errors=True)
-                          else:
-                              try: os.remove(path)
-                              except OSError: pass
-          sys.exit(final_rc)
-          PY
-          test -f cloud/out/cloud-result.json
+              proc = subprocess.Popen(
+                  [runner_bin, "--cloud-job", "cloud/job.json"],
+                  stdout=subprocess.PIPE,
+                  stderr=subprocess.STDOUT,
+                  text=True,
+                  bufsize=1,
+              )
+              for line in proc.stdout:
+                  sys.stdout.write(line)
+                  sys.stdout.flush()
+                  lf.write(line)
+                  lf.flush()
+                  changed = False
+                  m_pct = pct_re.search(line)
+                  if m_pct:
+                      state["pct"] = int(m_pct.group(1))
+                      changed = True
+                  m_fr = frame_re.search(line)
+                  if m_fr:
+                      state["frame"] = int(m_fr.group(1))
+                      state["totalFrames"] = int(m_fr.group(2))
+                      if state["totalFrames"] > 0 and not m_pct:
+                          state["pct"] = min(100, round((state["frame"] / state["totalFrames"]) * 100))
+                      changed = True
+                  if changed:
+                      state["updatedAt"] = int(time.time() * 1000)
+                      push_progress(state, force=(state.get("pct") == 100))
+              rc = proc.wait()
 
+          if rc != 0:
+              sys.exit(rc)
+          PY
+
+          test -f cloud/out/cloud-result.json
       - name: Publish the result
         if: always()
         run: |
@@ -281,7 +193,6 @@ jobs:
           (cd cloud/out && zip -qr ../result.zip .)
           cp cloud/result.zip "cloud/$RESULT_ASSET"
           gh release upload cloud-jobs "cloud/$RESULT_ASSET" --clobber -R "$GITHUB_REPOSITORY"
-
       - name: Keep the log
         if: always()
         uses: actions/upload-artifact@v4
