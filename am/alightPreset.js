@@ -669,9 +669,9 @@ export async function downloadAndParseAlightPreset(rawUrl) {
 
   // Collect photo/video slots (with detailed overlay/FX/WM/sticker/PNG-alpha filtering) and audio slots
   const OVERLAY_MEDIA_RE =
-    /\b(overlay|particle|partikel|spark|sparkle|flare|lens\s*flare|leak|light\s*leak|dust|debu|snow|salju|rain|hujan|smoke|asap|glow|bokeh|grain|noise|glitch|vhs|film|burn|flash|hit|wave|effect|efek|fx|texture|tekstur|vignette|frame|border|bingkai|gradient|shadow|bayangan|chroma|green\s*screen|black\s*screen|trans(?:isi|ition)|bg|background|latar|mentahan|star|bintang|fire|api|petir|light|cahaya|scratch|tape|polaroid|paper|rip|tear|cutout|deco|decor|element|elemen|asset|aset|sprite|pixel|minecraft|mc|apple|orb|xp|sword|axe|pickaxe|helmet|armor|chestplate|boot|legging|diamond|iron|gold|redstone|coal|heart|coin|emoji|player|spotify|music|song|lyric|chat|bubble|notif|notification|card|bar|progress|caption|sub|subtitle)\b/i;
+    /\b(overlay|particle|partikel|spark|sparkle|flare|lens\s*flare|leak|light\s*leak|dust|debu|snow|salju|smoke|asap|bokeh|grain|noise|glitch|vhs|chroma|green\s*screen|black\s*screen|vignette|texture|tekstur|sprite|pixel|minecraft|orb|xp|sword|axe|pickaxe|helmet|armor|chestplate|boot|legging|redstone|emoji|spotify|progress|subtitle)\b/i;
   const WM_MEDIA_RE =
-    /\b(wm|watermark|credit|cr|logo|avatar|pfp|icon|ikon|sticker|stiker|badge|stamp|brand|channel|intro|outro|subscribe|follow|ig|instagram|tiktok|tt|youtube|yt)\b/i;
+    /\b(wm|watermark|credit|logo|sticker|stiker|badge|stamp|subscribe|follow)\b/i;
   const NON_NORMAL_BLEND_RE =
     /^(screen|add|plus|lighten|overlay|softlight|soft_light|hardlight|hard_light|colordodge|color_dodge|lineardodge|linear_dodge|multiply|colorburn|color_burn|difference|exclusion|hue|saturation|color|luminosity)$/i;
 
@@ -704,8 +704,21 @@ export async function downloadAndParseAlightPreset(rawUrl) {
       }
       if (ch.name === "property" && ch.attrs?.name === propName) {
         if (ch.attrs?.value) return parsePair(ch.attrs.value);
-        const kf = (ch.children || []).find((k) => k.name === "kf" && k.attrs?.v);
-        if (kf) return parsePair(kf.attrs.v);
+        const kfs = (ch.children || []).filter((k) => k.name === "kf" && k.attrs?.v);
+        if (kfs.length > 0) {
+          if (propName === "scale") {
+            let maxX = 0;
+            let maxY = 0;
+            for (const kf of kfs) {
+              const pair = parsePair(kf.attrs.v);
+              if (!pair) continue;
+              if (Math.abs(pair[0]) > maxX) maxX = Math.abs(pair[0]);
+              if (Math.abs(pair[1]) > maxY) maxY = Math.abs(pair[1]);
+            }
+            if (maxX > 0 || maxY > 0) return [maxX, maxY];
+          }
+          return parsePair(kfs[0].attrs.v);
+        }
       }
     }
     return null;
@@ -779,7 +792,7 @@ export async function downloadAndParseAlightPreset(rawUrl) {
         curr = tmp;
       }
       const ratio = sampled > 0 ? transparent / sampled : 0;
-      return { hasTransparency: ratio >= 0.05, transparentRatio: ratio };
+      return { hasTransparency: ratio >= 0.15, transparentRatio: ratio };
     } catch {
       return { hasTransparency: false, transparentRatio: 0 };
     }
@@ -937,7 +950,7 @@ export async function downloadAndParseAlightPreset(rawUrl) {
         if (WM_MEDIA_RE.test(combinedText)) occReasons.push("watermark");
         if (OVERLAY_MEDIA_RE.test(combinedText)) occReasons.push("overlay");
         if (blend && NON_NORMAL_BLEND_RE.test(blend)) occReasons.push(`blend:${blend}`);
-        if (opacity !== null && opacity > 0 && opacity < 0.85) occReasons.push(`opacity:${opacity.toFixed(2)}`);
+        if (opacity !== null && opacity > 0 && opacity < 0.45) occReasons.push(`opacity:${opacity.toFixed(2)}`);
 
         if (!rawMediaCandidates.has(targetUri)) {
           const meta = kind === "image" ? inspectImageMeta(bundledBuf, decl) : { width: Number(decl?.width || 0) || 0, height: Number(decl?.height || 0) || 0, format: "video", hasTransparency: false, transparentRatio: 0 };
@@ -1154,7 +1167,9 @@ export async function downloadAndParseAlightPreset(rawUrl) {
     totalTimeMs,
     durationSec: totalTimeMs > 0 ? (totalTimeMs / 1000).toFixed(1) : "-",
     xmlDoc,
-    photoSlots: Array.from(photoSlotMap.values()),
+    photoSlots: Array.from(photoSlotMap.values())
+      .sort((a, b) => (a.startTime || 0) - (b.startTime || 0) || (a.index || 0) - (b.index || 0))
+      .map((slot, idx) => ({ ...slot, index: idx + 1 })),
     preservedMedia,
     preservedOverlayCount: preservedMedia.length,
     audioSlots: Array.from(audioSlotMap.values()),
