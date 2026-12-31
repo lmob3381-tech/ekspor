@@ -1,0 +1,25 @@
+name: am-build
+run-name: am-build ${{ inputs.job }}
+on:
+  workflow_dispatch:
+    inputs:
+      job: { required: true, type: string }
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      JOB: ${{ inputs.job }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          cd am
+          npm i --no-save --no-audit --no-fund axios@1.7.9 adm-zip@0.5.16
+          gh release download cloud-jobs -R "$GITHUB_REPOSITORY" -p "am-$JOB.zip" -O in.zip
+          node am-build.mjs in.zip "am-$JOB-out.zip" > /dev/null
+          gh release upload cloud-jobs "am-$JOB-out.zip" -R "$GITHUB_REPOSITORY" --clobber
