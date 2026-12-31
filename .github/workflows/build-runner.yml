@@ -1,0 +1,47 @@
+name: build-runner
+on:
+  push:
+    branches: [runner-build]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble
+        run: |
+          set -euo pipefail
+          curl -fsSL https://github.com/Comett1225/AbsentMotion/releases/download/v6.1.1/AbsentMotion-6.1.1-linux-x86_64.tar.gz -o up.tgz
+          echo "18bce2e069c4c31921400c28083a44319a0c7a3f05309392043614ea70fa0ce2  up.tgz" | sha256sum -c
+          mkdir pk && tar -xzf up.tgz -C pk && mv pk/AbsentMotion pk/LeleMotion
+          cd pk/LeleMotion
+          rm -f bin/absentmotion.sh install.sh
+          mv bin/AbsentMotion bin/LeleMotion
+          mv lib/app/AbsentMotion.cfg lib/app/LeleMotion.cfg
+          cp ../../build/cloudcli.jar ../../build/cloudmain.jar lib/app/
+          cp ../../build/NOTICE ../../build/LICENSE .
+          sed -i 's/^app.mainclass=.*/app.classpath=$APPDIR\/cloudcli.jar\napp.classpath=$APPDIR\/cloudmain.jar\napp.mainclass=app.absentmotion.lele.CloudMainKt/' lib/app/LeleMotion.cfg
+          cd .. && tar -czf ../lelemotion-linux-runner.tar.gz LeleMotion
+      - name: Test render (same libraries as cloud-export)
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libasound2t64 libfontconfig1 libfreetype6 libgl1 libx11-6 libxext6 libxi6 libxrender1 libxtst6 libvulkan1 mesa-vulkan-drivers fonts-noto-color-emoji
+          mkdir test && tar -xzf lelemotion-linux-runner.tar.gz -C test
+          echo "{\"package\":\"$PWD/build/test.absproj\",\"out\":\"$PWD/test/out\",\"kind\":\"Video\",\"name\":\"t\",\"frame\":0,\"effects\":true,\"settings\":{}}" > test/job.json
+          AM_VULKAN_CPU=1 test/LeleMotion/bin/LeleMotion --cloud-job test/job.json
+          test -s test/out/t.mp4
+      - name: Back up the old runner, then replace it
+        run: |
+          set -euo pipefail
+          mkdir old
+          if ! gh release view runner --json assets -q '.assets[].name' | grep -qx lelemotion-linux-runner-5.5.4.tar.gz; then
+            gh release download runner -p lelemotion-linux-runner.tar.gz -D old
+            mv old/lelemotion-linux-runner.tar.gz old/lelemotion-linux-runner-5.5.4.tar.gz
+            gh release upload runner old/lelemotion-linux-runner-5.5.4.tar.gz
+          fi
+          gh release upload runner lelemotion-linux-runner.tar.gz --clobber
