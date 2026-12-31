@@ -15,7 +15,11 @@ try {
     done({
       ok: true, title: preset.title, width: preset.width, height: preset.height, fps: preset.fps,
       durationSec: preset.durationSec, wm: preset.watermarkPreviewCount || 0, overlay: preset.preservedOverlayCount || 0,
-      photos: preset.photoSlots.map((s) => ({ index: s.index, kind: s.kind || '' })),
+      photos: preset.photoSlots.map((s) => ({ index: s.index, kind: s.kind || '', label: s.label || s.filename || '' })),
+      preservedDetails: (preset.preservedMedia || []).slice(0, 6).map((p) => ({
+        name: p.label || p.filename || p.kind || 'media',
+        reasons: Array.isArray(p.reasons) ? p.reasons : []
+      })),
       audio: preset.audioSlots.length, audioBundled: preset.audioSlots.filter((a) => a.hasBundled).length
     });
   } else {
