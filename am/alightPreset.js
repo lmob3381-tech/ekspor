@@ -1222,7 +1222,26 @@ export async function downloadAndParseAlightPreset(rawUrl) {
     audioSlots: Array.from(audioSlotMap.values()),
     bundledFonts,
     watermarkPreviewCount: wmPreview.removedCount,
-    watermarkPreviewLabels: wmPreview.removedLabels
+    watermarkPreviewLabels: wmPreview.removedLabels,
+    debugInfo: {
+      xmlFiles: allEntries.filter((e) => e.entryName.toLowerCase().endsWith(".xml")).map((e) => path.basename(e.entryName)),
+      mediaDecls: mediaDeclMap.size,
+      rawCandidates: rawMediaCandidates.size,
+      zipMedia: allEntries
+        .filter((e) => /\.(jpe?g|png|webp|bmp|mp4|mov|mkv|webm)$/i.test(e.entryName))
+        .map((e) => path.basename(e.entryName))
+        .slice(0, 12),
+      candidates: allCandidates.map((c) => ({
+        name: c.label || c.filename || c.kind,
+        kind: c.kind,
+        occ: c.occurrences,
+        flagged: c.flaggedOccurrences,
+        reasons: Array.from(c.reasons || []),
+        bundled: Boolean(c.hasBundled),
+        w: c.meta?.width || 0,
+        h: c.meta?.height || 0
+      })).slice(0, 12)
+    }
   };
 }
 
