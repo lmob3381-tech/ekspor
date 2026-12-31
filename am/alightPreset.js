@@ -380,8 +380,10 @@ function safeFileName(name, fallback = "media") {
 }
 
 function usesMediaFill(node) {
-  const ft = node?.attrs?.fillType;
-  return ft === undefined || ft === null || ft === "" || ft === "media";
+  if (node?.attrs?.fillImage || node?.attrs?.fillVideo) return true;
+  if ((node?.name === "image" || node?.name === "video") && node?.attrs?.src) return true;
+  const ft = String(node?.attrs?.fillType || "").toLowerCase();
+  return ft === "" || ft === "media" || ft === "image" || ft === "video";
 }
 
 function guessNameFromUri(uri, mediaDeclMap) {
@@ -659,13 +661,20 @@ export async function downloadAndParseAlightPreset(rawUrl) {
     throw new Error(`Root XML preset tidak valid (<${root.name}>, seharusnya <scene>).`);
   }
 
-  // Map <media> declarations
+  // Map <media> declarations recursively (termasuk di dalam nested <scene> / <embedScene>)
   const mediaDeclMap = new Map();
-  for (const child of root.children || []) {
-    if (child.name === "media" && child.attrs?.uri) {
-      mediaDeclMap.set(child.attrs.uri, child.attrs);
+  function collectMediaDecls(node) {
+    if (!node) return;
+    if (node.name === "media" && node.attrs?.uri) {
+      if (!mediaDeclMap.has(node.attrs.uri)) {
+        mediaDeclMap.set(node.attrs.uri, node.attrs);
+      }
+    }
+    if (Array.isArray(node.children)) {
+      for (const ch of node.children) collectMediaDecls(ch);
     }
   }
+  collectMediaDecls(root);
 
   // Collect photo/video slots (with detailed overlay/FX/WM/sticker/PNG-alpha filtering) and audio slots
   const OVERLAY_MEDIA_RE =
@@ -922,8 +931,8 @@ export async function downloadAndParseAlightPreset(rawUrl) {
         });
       }
     } else if (LAYER_TAGS.has(node.name) && usesMediaFill(node)) {
-      const imgUri = node.attrs?.fillImage;
-      const vidUri = node.attrs?.fillVideo;
+      const imgUri = node.attrs?.fillImage || (node.name === "image" ? node.attrs?.src : "");
+      const vidUri = node.attrs?.fillVideo || (node.name === "video" ? node.attrs?.src : "");
       const targetUri = imgUri || vidUri;
       if (targetUri) {
         const kind = imgUri ? "image" : "video";
@@ -997,6 +1006,44 @@ export async function downloadAndParseAlightPreset(rawUrl) {
     }
   }
   walkSlots(root);
+
+  // Safety sweep: tangkap <media> bertipe gambar yang belum ikut masuk dari walkSlots
+  // (misal dipakai oleh efek/mask/matte, nested scene, atau atribut non-standar).
+  const IMAGE_EXT_RE = /\.(jpe?g|png|webp|bmp)$/i;
+  for (const [uri, decl] of mediaDeclMap.entries()) {
+    if (!uri || rawMediaCandidates.has(uri) || audioSlotMap.has(uri)) continue;
+    const dtype = String(decl?.type || "").toLowerCase();
+    const fname = guessNameFromUri(uri, mediaDeclMap);
+    const isImg = dtype.startsWith("image/") || IMAGE_EXT_RE.test(fname) || IMAGE_EXT_RE.test(uri);
+    if (!isImg) continue;
+    const bundledEntry = findZipEntryForUri(entriesByLower, uri, fname);
+    const bundledBuf = bundledEntry ? bundledEntry.getData() : null;
+    const declTitle = decl?.title || "";
+    const combinedText = normalizeForWmCheck(`${fname} ${declTitle}`);
+    const reasons = new Set();
+    if (WM_MEDIA_RE.test(combinedText)) reasons.add("watermark");
+    if (OVERLAY_MEDIA_RE.test(combinedText)) reasons.add("overlay");
+    const meta = inspectImageMeta(bundledBuf, decl);
+    rawMediaCandidates.set(uri, {
+      uri,
+      kind: "image",
+      label: declTitle || fname,
+      filename: fname,
+      startTime: 0,
+      endTime: 0,
+      hasBundled: Boolean(bundledEntry),
+      bundledBuffer: bundledBuf,
+      meta,
+      maxAreaRatio: null,
+      maxDimRatio: null,
+      filledBuffer: null,
+      filledMime: null,
+      filledExt: null,
+      occurrences: 1,
+      flaggedOccurrences: reasons.size > 0 ? 1 : 0,
+      reasons
+    });
+  }
 
   const allCandidates = Array.from(rawMediaCandidates.values());
   const maxCanvasDim = Math.max(canvasW, canvasH);
