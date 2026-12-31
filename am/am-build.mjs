@@ -20,7 +20,8 @@ try {
         name: p.label || p.filename || p.kind || 'media',
         reasons: Array.isArray(p.reasons) ? p.reasons : []
       })),
-      audio: preset.audioSlots.length, audioBundled: preset.audioSlots.filter((a) => a.hasBundled).length
+      audio: preset.audioSlots.length, audioBundled: preset.audioSlots.filter((a) => a.hasBundled).length,
+      debugInfo: preset.debugInfo || null
     });
   } else {
     preset.photoSlots.forEach((slot, i) => {
